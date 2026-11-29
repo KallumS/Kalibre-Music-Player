@@ -19,11 +19,11 @@ KalibrePlayer-macOS); Windows' `.zip` and Linux's `.tar.gz` come from the same r
 
 ## Where it was left
 
-0.3.2 on branch `claude/sleepy-pasteur-y7ag9n`; `main` has 0.3.0 (pull
-request #2): a new pull request brings 0.3.1 (docs) and 0.3.2 (the icon). What
-needs trying by hand, and what isn't done, is in `docs/FEATURES.md` and the
-last session's record. At the end of a session, add its record to
-`docs/sessions/`.
+0.3.3 on branch `claude/vibrant-albattani-9kiyah`; `main` has 0.3.2 (pull
+request #3): a new pull request brings 0.3.3 (plug-in windows closed before
+their plug-ins go, from Kalibre's fixes). What needs trying by hand, and what
+isn't done, is in `docs/FEATURES.md` and the last session's record. At the
+end of a session, add its record to `docs/sessions/`.
 
 ## Working in it
 

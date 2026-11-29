@@ -15,7 +15,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 | ✅ ReplayGain | Track, album, smart; preamps; clipping prevention; tracks without tags measured on the fly (EBU R128, -18 LUFS). Scanner writes tags by track or album. Tests: R128 against EBU's sine, album gating, tag reading, gains applied in playback. |
 | ✅ Equaliser | Ten bands, presets, preamp. Test: at 0 dB it leaves the sound exactly alone. |
 | ✅ Crossfade | Equal-power, 0–12 s, on automatic track changes. Test: two 1 s tracks with 0.5 s crossfade last 1.5 s. Manual skips cut (with a 20 ms fade on pause). |
-| 🟡 VST3 and AU | JUCE's hosting, scanned in Preferences > Plug-ins (a crashing plug-in is skipped next scan), chained after the EQ, editors in their own windows, settings kept. |
+| 🟡 VST3 and AU | JUCE's hosting, scanned in Preferences > Plug-ins (a crashing plug-in is skipped next scan), chained after the EQ, editors in their own windows (closed, the plug-in told, before the chain changes: 0022), settings kept. |
 | ✅ Oscilloscope, goniometer | Also spectrum, peak/RMS meter and R128 loudness. Seen in the renders. |
 
 ## Library, tagging and files

@@ -1,5 +1,6 @@
 // Kalibre Player: the app, its one window, and files opened from the Finder.
 
+#include "XErrors.h"
 #include "FilePanels.h"
 #include "MainComponent.h"
 #include "MediaKeys.h"
@@ -93,6 +94,7 @@ public:
         MenuBarModel::setMacMainMenu (window->content, &extraAppMenu);
        #endif
         media::install (*controller);
+        keepXErrorsQuiet();   // Linux: an X error noted, never the end of the player (0023)
         if (controller->library.size() == 0 && controller->library.folders.empty())
             controller->say ("Welcome. Add a folder of music to the library (the library panel's Add a Folder), or drop files on the playlist.");
         anotherInstanceStarted (commandLine);

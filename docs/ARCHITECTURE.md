@@ -45,6 +45,10 @@ file / archive entry ──► Sources::open ──► Decoder (FFmpeg + swresam
   allocates or locks. Settings are atomics; a plug-in chain is built and
   prepared on the window's thread, then swapped in whole; the old one is
   deleted by the window's timer.
+- A plug-in's window is opened through `pluginwindows::open` and closed,
+  the plug-in told first, before any change to the chain lets its plug-in go
+  (`Plugins::beforeNewChain`, 0022).
+- Every block goes through `ScopedNoDenormals` in `Player::renderForTest` (0023).
 - A `Decoder` is used by one thread at a time.
 - The library is only touched on the window's thread; the scanner sends batches.
 - Add-ons run on the window's thread, each in its own Lua, with a time limit.

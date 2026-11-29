@@ -25,3 +25,5 @@ One record per choice, by number. Code comments cite them: "(decision 0014)".
 | 0019 | [CDs on Windows and Linux are read from the drive](0019-cd-from-the-drive.md) |
 | 0020 | [Windows and Linux from the same code](0020-windows-and-linux.md) |
 | 0021 | [An icon of its own, of Kalibre's family](0021-icon.md) |
+| 0022 | [A plug-in's window closes before the plug-in goes](0022-plug-in-windows-close-first.md) |
+| 0023 | [Very quiet numbers, and X's errors on Linux (from Kalibre)](0023-quiet-numbers-and-x-errors.md) |

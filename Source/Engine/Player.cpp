@@ -523,6 +523,9 @@ void Player::process (float* l, float* r, int n)
 
 void Player::renderForTest (float* outL, float* outR, int frames)
 {
+    // Very quiet numbers (a reverb's or EQ's tail dying away) treated as zero: computed as
+    // they are, they slow the plug-ins and the EQ many times over (0023, from Kalibre's 0142).
+    const juce::ScopedNoDenormals noDenormals;
     // The plug-in chain swapped at a block's start.
     if (pending.load() != nullptr && retired.load() == nullptr)
         if (auto* p = pending.exchange (nullptr)) retired.store (current.exchange (p));
