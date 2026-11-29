@@ -19,9 +19,8 @@ KalibrePlayer-macOS); Windows' `.zip` and Linux's `.tar.gz` come from the same r
 
 ## Where it was left
 
-0.3.3 on branch `claude/vibrant-albattani-9kiyah`; `main` has 0.3.2 (pull
-request #3): a new pull request brings 0.3.3 (plug-in windows closed before
-their plug-ins go, from Kalibre's fixes). What needs trying by hand, and what
+0.3.3 in `main` (pull request #4, 29 November): plug-in windows closed before
+their plug-ins go, from Kalibre's fixes. What needs trying by hand, and what
 isn't done, is in `docs/FEATURES.md` and the last session's record. At the
 end of a session, add its record to `docs/sessions/`.
 
@@ -45,7 +44,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24" ./build/KPRender_artefacts/Debug/KPRende
 
 ## Rules
 
-- **Every change raises the version** (`project(KalibrePlayer VERSION …)` in `CMakeLists.txt`): the last number for a fix, the middle for something new. Add its line to `docs/CHANGES.md`.
+- **Every change raises the version** (`project(KalibrePlayer VERSION …)` in `CMakeLists.txt`), as the musician set out for Kalibre (its decision 0145): a **hot fix** raises the last number (x.x.1), **a few major features** the middle one (x.1.x), **five or more major features in one update** the first (1.x.x). Add its line to `docs/CHANGES.md`. Docs alone don't raise it.
 - **A release** is a tag `v<version>` on `main`: CI attaches the .dmg, .zip and .tar.gz. The musician makes the release (Releases > Draft a new release).
 - **No JUCE in `Source/Core`.**
 - **The audio thread doesn't allocate or lock** (`Player::renderForTest` and what it calls). Settings are atomics; the plug-in chain is swapped whole.

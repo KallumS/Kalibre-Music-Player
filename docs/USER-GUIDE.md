@@ -268,6 +268,9 @@ the volume between a quiet old record and a loud new one.
   effect in the chain; **Open…** (or double-click) shows its window; **Bypass**,
   **Up**, **Down**, **Remove**. The sound passes through the equaliser, then the
   plug-ins top to bottom, then the volume. The chain and its settings are kept.
+  A plug-in's window open while you change the chain (Bypass, Up, Down,
+  Remove) closes by itself: the chain is made again; open it again with
+  **Open…**.
 - **Output**: Preferences > Playback chooses the device and its buffer.
 
 ![Preferences: Playback](guide/preferences-playback.png)
