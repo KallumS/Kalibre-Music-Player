@@ -20,8 +20,10 @@ KalibrePlayer-macOS); Windows' `.zip` and Linux's `.tar.gz` come from the same r
 ## Where it was left
 
 0.3.3 in `main` (pull request #4, 29 November): plug-in windows closed before
-their plug-ins go, from Kalibre's fixes. What needs trying by hand, and what
-isn't done, is in `docs/FEATURES.md` and the last session's record. At the
+their plug-ins go, from Kalibre's fixes. The guide's pictures were drawn again
+from 0.3.3 afterwards, at 2x. What needs trying by hand, and what isn't done,
+is in `docs/FEATURES.md` and the last session's record; the first
+conversation, whole, is in `docs/sessions/2026-11-25-chat-history.md`. At the
 end of a session, add its record to `docs/sessions/`.
 
 ## Working in it

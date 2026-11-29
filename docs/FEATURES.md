@@ -1,6 +1,6 @@
 # Features
 
-What was asked for, and where it stands (0.3.1). ✅ done, and tested
+What was asked for, and where it stands (0.3.3). ✅ done, and tested
 automatically on CI; 🟡 done and built on every system, but no automated test
 can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 
@@ -53,11 +53,12 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 |---|---|
 | ✅ Mini player (0.2.0) | View > Mini Player. Switching and its controls tested; the window's own behaviour (no title bar, in front, dragging) 🟡. |
 | ✅ Windows and Linux (0.3.0) | See Systems. |
+| ✅ An icon of its own (0.3.2) | Kalibre's K on a bluer tile, level bars down its side (0021). |
 
 ## To try by hand
 
 A real audio CD (play and rip) on each system; AU and VST3 plug-ins and their
-windows; the media keys (Mac, Windows); folder watching on Windows; the mini
+windows (one open while the chain changes, on the Mac: 0022); the media keys (Mac, Windows); folder watching on Windows; the mini
 player on Windows and Linux.
 
 ## Not yet

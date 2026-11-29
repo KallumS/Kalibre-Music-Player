@@ -1,7 +1,11 @@
 # Kalibre Player: the guide
 
+<img src="../Resources/Icon.png" width="96" alt="Kalibre Player's icon" align="right">
+
 Kalibre Player plays, organises, tags and converts your music, on an Apple
-silicon Mac, Windows or Linux. This guide covers every part of it.
+silicon Mac, Windows or Linux. This guide covers every part of it, as of
+version 0.3.3. Its icon is Kalibre's K on a blue tile, with level bars down
+its side.
 
 The keys are written as a Mac has them. **On Windows and Linux, Command is
 Ctrl and Option is Alt** (Command-O is Ctrl+O), and Preferences is in the
@@ -52,6 +56,16 @@ The first time it opens, the message line at the top says how to begin:
 
 You can also drop files, folders, archives or playlists straight onto the
 playlist, or open them with **File > Open…** (Command-O).
+
+**Which version you have**: Kalibre Player > About Kalibre Player on a Mac,
+Help > About Kalibre Player on Windows and Linux. What changed in each
+version is in [CHANGES.md](CHANGES.md).
+
+**Updating**: download the new version the same way and put it in place of
+the old (on a Mac, drag it into Applications and choose Replace; on Windows,
+unzip it over the old folder; on Linux, run the new `install.sh`). Your
+library, playlists and settings are kept apart from the app
+([section 18](#18-where-things-are-kept)), so they carry over.
 
 ## 2. The window
 
