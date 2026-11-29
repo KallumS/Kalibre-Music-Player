@@ -41,6 +41,7 @@ void Plugins::capture (Player& player)
 
 juce::String Plugins::apply (Player& player)
 {
+    if (beforeNewChain) beforeNewChain();   // no window may outlive its plug-in (0022)
     const double rate = player.sampleRate();
     const int block = player.blockSize();
     auto chain = std::make_unique<PluginChain>();

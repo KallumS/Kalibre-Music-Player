@@ -1,6 +1,7 @@
 // Preferences (decision 0002 amended): the library's folders, playback
 // (the output, ReplayGain, crossfade), plug-ins, keyboard shortcuts, and
 // how the window looks.
+#include "PluginWindows.h"
 #include "Dialogs.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -177,19 +178,6 @@ private:
 };
 
 //==============================================================================
-struct PluginWindow : public DocumentWindow
-{
-    explicit PluginWindow (AudioPluginInstance& p) : DocumentWindow (p.getName(), theme::ground, DocumentWindow::closeButton)
-    {
-        setUsingNativeTitleBar (true);
-        if (auto* e = p.createEditorAndMakeActive()) setContentOwned (e, true);
-        else setContentOwned (new GenericAudioProcessorEditor (p), true);
-        centreWithSize (getWidth(), getHeight());
-        setVisible (true);
-    }
-    void closeButtonPressed() override { setVisible (false); MessageManager::callAsync ([this] { delete this; }); }
-};
-
 class PluginsPage : public Component, private ListBoxModel, private ChangeListener
 {
 public:
@@ -279,7 +267,7 @@ private:
     {
         auto* c = ctx.c.player.chain();
         if (! c || r < 0 || r >= (int) c->plugins.size()) return;
-        new PluginWindow (*c->plugins[(size_t) r]);
+        pluginwindows::open (*c->plugins[(size_t) r]);
     }
     int getNumRows() override { return (int) ctx.c.plugins.slots.size(); }
     void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override

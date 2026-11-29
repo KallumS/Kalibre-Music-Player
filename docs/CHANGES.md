@@ -3,6 +3,17 @@
 The version is in Kalibre Player > About Kalibre Player. Every change raises
 it: the last number for a fix, the middle one for something new.
 
+## 0.3.3 (29 November 2026)
+
+- Fixed: a plug-in's window left open while the chain was changed (Remove,
+  Up, Down, Bypass) could crash the player. Every plug-in window now closes,
+  the plug-in told first, before the chain is made again, and when the player
+  quits (0022).
+- Very quiet sound (a reverb or EQ tail dying away) no longer slows the
+  plug-ins and the EQ down (0023).
+- Linux: an X error (a plug-in's window gone at the wrong moment) is noted
+  and passed over, never the end of the player (0023).
+
 ## 0.3.2 (26 November 2026)
 
 - An icon of its own: Kalibre's K on a bluer tile, its calibration ticks

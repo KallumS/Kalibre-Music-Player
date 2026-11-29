@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include <functional>
+
 #include "Player.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -38,6 +40,9 @@ public:
 
     // Builds the chain for the player from the slots; errors name the plug-ins that wouldn't open.
     juce::String apply (Player&);
+    // Called before a new chain is made, while the old one's plug-ins are still there:
+    // the window closes their windows (0022).
+    std::function<void()> beforeNewChain;
     // The live plug-ins' settings copied into the slots (before saving or rebuilding).
     void capture (Player&);
 

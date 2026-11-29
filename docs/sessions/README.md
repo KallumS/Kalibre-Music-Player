@@ -8,3 +8,4 @@ one first.
 |---|---|
 | [25-26 November 2026](2026-11-25-from-kalibre-to-a-player.md) | From Kalibre to a music player: 0.1.0 to 0.3.1, the mini player, Windows and Linux |
 | [26 November 2026](2026-11-26-its-own-icon.md) | An icon of its own (0.3.2) |
+| [29 November 2026](2026-11-29-from-kalibres-fixes.md) | What Kalibre learned, brought over: plug-in windows closed first, quiet numbers, X's errors (0.3.3) |

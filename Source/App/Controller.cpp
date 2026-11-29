@@ -1,3 +1,4 @@
+#include "PluginWindows.h"
 #include "Controller.h"
 #include "Sources.h"
 #include "TagIO.h"
@@ -48,6 +49,7 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
         devices.addAudioCallback (&player);
     }
     else player.prepareForTest (48000, 512);
+    plugins.beforeNewChain = [] { pluginwindows::closeAll(); };   // 0022
     if (! plugins.slots.empty())
         if (auto e = plugins.apply (player); e.isNotEmpty()) say ("Plug-ins: " + e, true);
 
@@ -63,6 +65,7 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
 
 Controller::~Controller()
 {
+    pluginwindows::closeAll();   // before the plug-ins go with the player (0022)
     quitting = true;
     stopTimer();
     if (addons) addons->fire ("shutdown");

@@ -102,3 +102,22 @@ TEST ("platform: keys and places named as each system names them")
     CHECK_EQ (std::string (w.showInFiles), std::string ("Show in File Manager"));
    #endif
 }
+
+#if JUCE_LINUX
+#include "XErrors.h"
+#include <X11/Xlib.h>
+
+TEST ("linux: an X error (a window gone before it's asked about) is noted and passed over, never the end of the player (0023)")
+{
+    Display* d = XOpenDisplay (nullptr);
+    if (d == nullptr) { std::printf ("  (no X display here)\n"); return; }
+    kp::keepXErrorsQuiet();
+    const int before = kp::xErrorsNoted();
+    // A window that doesn't exist: X's own handler would end the program here.
+    XWindowAttributes a {};
+    XGetWindowAttributes (d, (::Window) 0x7fffff01, &a);
+    XSync (d, False);
+    CHECK (kp::xErrorsNoted() > before);
+    XCloseDisplay (d);
+}
+#endif
