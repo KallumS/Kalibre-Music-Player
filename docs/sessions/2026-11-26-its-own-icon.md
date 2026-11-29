@@ -18,6 +18,6 @@
 
 ## Where it was left
 
-0.3.2 on `claude/sleepy-pasteur-y7ag9n`; `main` has 0.3.0 (pull request #2).
-A new pull request brings 0.3.1 and 0.3.2. Still to try by hand, and not
+0.3.2 on `claude/sleepy-pasteur-y7ag9n`; pull request #3 brought 0.3.1 and
+0.3.2 to `main`, and the musician merged it. Still to try by hand, and not
 done: as the last record and `docs/FEATURES.md` say.

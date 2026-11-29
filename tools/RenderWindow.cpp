@@ -57,7 +57,7 @@ int main (int argc, char** argv)
     auto snap = [&] (const juce::String& name)
     {
         test::waitFor ([] { return false; }, 200);
-        auto img = main.createComponentSnapshot (main.getLocalBounds(), true, 1.0f);
+        auto img = main.createComponentSnapshot (main.getLocalBounds(), true, 2.0f);
         juce::FileOutputStream os (out.getChildFile (name + ".png"));
         os.setPosition (0);
         os.truncate();
@@ -94,7 +94,7 @@ int main (int argc, char** argv)
             if (auto* w = dynamic_cast<juce::DocumentWindow*> (desktop.getComponent (k)); w && w->isVisible() && w->getContentComponent() != &main)
             {
                 auto* content = w->getContentComponent();
-                auto img = content->createComponentSnapshot (content->getLocalBounds(), true, 1.0f);
+                auto img = content->createComponentSnapshot (content->getLocalBounds(), true, 2.0f);
                 juce::FileOutputStream os (out.getChildFile (name + ".png"));
                 os.setPosition (0);
                 os.truncate();
