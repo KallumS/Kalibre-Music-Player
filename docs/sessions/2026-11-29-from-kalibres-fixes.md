@@ -29,6 +29,10 @@ shared settings (no undo), network MIDI.
 
 ## Where it was left
 
-0.3.3 on `claude/vibrant-albattani-9kiyah`; `main` has 0.3.2 (pull request
-#3). A pull request brings 0.3.3. Still to try by hand: a plug-in's window
-open while changing the chain, on the Mac, with real plug-ins.
+0.3.3 in `main` (pull request #4), built and tested on the Mac, Windows and
+Linux. Then the musician set the version rule for Kalibre and the player
+alike: a hot fix x.x.1, a few major features x.1.x, five or more 1.x.x. The
+chat of this session is backed up in Kalibre's
+`docs/sessions/2026-11-26-chat-history.md`. Still to try by hand: a
+plug-in's window open while changing the chain, on the Mac, with real
+plug-ins.

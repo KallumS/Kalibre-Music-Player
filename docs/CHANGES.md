@@ -1,7 +1,9 @@
 # What changed, version by version
 
 The version is in Kalibre Player > About Kalibre Player. Every change raises
-it: the last number for a fix, the middle one for something new.
+it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
+the middle one (0.4.0), an update with five or more major features the first
+(1.0.0).
 
 ## 0.3.3 (29 November 2026)
 
