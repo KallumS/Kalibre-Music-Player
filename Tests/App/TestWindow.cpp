@@ -144,6 +144,24 @@ TEST ("window: an add-on reaches the real player")
     }
     CHECK_EQ (c.importAddon (zip), juce::String());
     CHECK_EQ (c.addons->menuItems().size(), (size_t) 2);
+    // The same again takes its place, once.
+    CHECK_EQ (c.importAddon (zip), juce::String());
+    CHECK_EQ (c.addons->menuItems().size(), (size_t) 2);
+    // A damaged download, or a zip of something else, by the same name: said, and the one there stays.
+    zip.replaceWithText ("not a zip at all");
+    CHECK (c.importAddon (zip).isNotEmpty());
+    CHECK_EQ (c.addons->menuItems().size(), (size_t) 2);
+    CHECK (c.settings.addonsFolder().getChildFile ("ZipAddon/main.lua").existsAsFile());
+    zip.deleteFile();
+    {
+        juce::ZipFile::Builder b;
+        b.addFile (addon, 9, "readme.txt");
+        juce::FileOutputStream out (zip);
+        b.writeToStream (out, nullptr);
+    }
+    CHECK (c.importAddon (zip).isNotEmpty());
+    CHECK (c.settings.addonsFolder().getChildFile ("ZipAddon/main.lua").existsAsFile());
+    CHECK_EQ (c.settings.addonsFolder().findChildFiles (juce::File::findDirectories, false, ".*").size(), 0);   // nothing half done left behind
 }
 
 TEST ("window: the example add-ons load without errors")

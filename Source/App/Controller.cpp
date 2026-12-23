@@ -812,23 +812,29 @@ juce::String Controller::importAddon (const juce::File& f)
     }
     else if (f.hasFileExtension ("zip"))
     {
+        // Opened beside the one installed, which stays until the new one is known to be good.
+        const auto opened = dir.getChildFile (".import-" + juce::String (juce::Random::getSystemRandom().nextInt (0x7fffffff)));
+        const auto giveUp = [&opened] (const char* why) { opened.deleteRecursively(); return juce::String (why); };
         juce::ZipFile zip (f);
-        const auto target = dir.getChildFile (f.getFileNameWithoutExtension());
-        target.deleteRecursively();
-        if (zip.uncompressTo (target).failed()) return "the zip couldn't be opened";
+        if (zip.getNumEntries() == 0 || zip.uncompressTo (opened).failed()) return giveUp ("the zip couldn't be opened");
         // A zip of a folder: that folder's main.lua.
-        if (! target.getChildFile ("main.lua").existsAsFile())
+        auto fresh = opened;
+        if (! fresh.getChildFile ("main.lua").existsAsFile())
         {
-            auto inner = target.findChildFiles (juce::File::findDirectories, false);
-            if (inner.size() == 1 && inner[0].getChildFile ("main.lua").existsAsFile())
-            {
-                auto tmp = dir.getChildFile (".import-" + juce::String (juce::Random::getSystemRandom().nextInt()));
-                inner[0].moveFileTo (tmp);
-                target.deleteRecursively();
-                tmp.moveFileTo (target);
-            }
-            else { target.deleteRecursively(); return "the zip has no main.lua"; }
+            const auto inner = opened.findChildFiles (juce::File::findDirectories, false);
+            if (inner.size() != 1 || ! inner[0].getChildFile ("main.lua").existsAsFile()) return giveUp ("the zip has no main.lua");
+            fresh = inner[0];
         }
+        const auto target = dir.getChildFile (f.getFileNameWithoutExtension());
+        const auto old = opened.getSiblingFile (opened.getFileName() + "-old");
+        if (target.exists() && ! target.moveFileTo (old)) return giveUp ("the one installed is in use");
+        if (! fresh.moveFileTo (target))
+        {
+            old.moveFileTo (target);
+            return giveUp ("it couldn't be copied");
+        }
+        old.deleteRecursively();
+        opened.deleteRecursively();
     }
     else return "an add-on is a .lua file, a folder with main.lua, or a .zip of one";
     loadAddons();

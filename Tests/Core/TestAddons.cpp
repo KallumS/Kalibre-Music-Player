@@ -108,6 +108,21 @@ TEST ("add-ons: errors are kept, and one that runs away is stopped")
     CHECK_EQ (api.calls, (std::vector<std::string> { "stop" }));
 }
 
+TEST ("add-ons: none can run a program, load machine code or take off its time limit; files, the date and require stay")
+{
+    FakeApi api;
+    addons::Host host (api);
+    for (const char* gone : { "os.execute", "os.exit", "io.popen", "package.loadlib", "package.searchers[3]", "package.searchers[4]", "debug.sethook", "debug.getregistry" })
+        if (! host.load ("no", std::string ("assert (") + gone + " == nil)")) check::fail (__FILE__, __LINE__, std::string (gone) + " can be reached");
+    for (const char* kept : { "os.getenv", "os.date", "io.open", "debug.traceback", "string.format" })
+        if (! host.load ("yes", std::string ("assert (type (") + kept + ") == 'function')")) check::fail (__FILE__, __LINE__, std::string (kept) + " is missing");
+    CHECK (host.load ("own", "package.preload['mine'] = function() return 42 end  assert (require 'mine' == 42)"));
+    // Lua already turned to machine-like code can crash the player: only words are taken.
+    CHECK (host.load ("dump", "BC = string.dump (function() end)"));
+    CHECK (! host.load ("binary", "\x1bLua"));
+    CHECK (host.info ("binary")->error.find ("binary") != std::string::npos);
+}
+
 TEST ("add-ons: timers")
 {
     FakeApi api;
