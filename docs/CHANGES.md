@@ -5,6 +5,15 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.3.4 (23 December 2026)
+
+- Fixed: importing an add-on from a damaged .zip, or one without a main.lua,
+  deleted the add-on of that name already installed. The new one is opened
+  beside it now, and takes its place only once it's known to be good.
+- Add-ons can no longer run other programs or load machine code (os.execute
+  and package.loadlib had been left in), nor take off their own time limit.
+  Reading and writing files works as before (0012).
+
 ## 0.3.3 (29 November 2026)
 
 - Fixed: a plug-in's window left open while the chain was changed (Remove,
