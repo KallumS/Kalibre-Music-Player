@@ -5,6 +5,8 @@
 #include "PluginWindows.h"
 #include "Theme.h"
 
+#include <limits>
+
 using namespace kp;
 using namespace juce;
 
@@ -32,7 +34,16 @@ struct Painter : public AudioPluginInstance
     const String getName() const override { return desc.name; }
     void prepareToPlay (double, int) override {}
     void releaseResources() override {}
-    void processBlock (AudioBuffer<float>&, MidiBuffer&) override {}
+    // "Breaker" goes wrong after ten blocks, and stays wrong until it's reset; "Lost" is never right.
+    void processBlock (AudioBuffer<float>& b, MidiBuffer&) override
+    {
+        if (desc.name == "Breaker" && blocks++ >= 10) broken = true;
+        if (broken || desc.name == "Lost")
+            for (int c = 0; c < b.getNumChannels(); ++c) b.getWritePointer (c)[b.getNumSamples() / 2] = std::numeric_limits<float>::quiet_NaN();
+    }
+    void reset() override { ++resets; broken = false; blocks = -1000000; }
+    int blocks = 0, resets = 0;
+    bool broken = false;
     double getTailLengthSeconds() const override { return 0; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
@@ -114,4 +125,45 @@ TEST ("plug-ins: a window open on a plug-in is closed, the plug-in told, before 
     CHECK_EQ (log().editorsTold, 2);
     CHECK_EQ (pluginwindows::openCount(), 0);
     LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("plug-ins: one whose sound stops being numbers is passed over and reset, the meter goes on, and it's named once (0027)")
+{
+    Controller c (test::scratch().getChildFile ("plugin-broken"), false);
+    c.plugins.formats.addFormat (std::make_unique<FakeFormat>());
+    c.plugins.slots.push_back ({ painter ("Breaker"), {}, false });
+    c.plugins.slots.push_back ({ painter ("Lost"), {}, false });
+    CHECK (c.plugins.apply (c.player).isEmpty());
+    const auto tone = test::write ("plugin-tone.wav", test::fmt ("wav"), 48000, 48000 * 3, [] (int ch, int i) { return test::sine (ch, i, 48000); });
+    c.player.play ({ tone.getFullPathName().toStdString(), 1, 1.0 });
+    std::vector<float> l (512), r (512);
+    bool finite = true;
+    float loudest = 0;
+    int said = 0;
+    String last;
+    for (int k = 0; k < 200; ++k)
+    {
+        test::waitFor ([&] { return c.player.bufferedFrames() >= 512; }, 2000);
+        c.player.renderForTest (l.data(), r.data(), 512);
+        for (float v : l) { finite = finite && std::isfinite (v); if (k > 100) loudest = std::max (loudest, std::abs (v)); }
+        test::waitFor ([] { return false; }, 5);
+        if (c.messageText.contains ("Lost") && c.messageText != last) ++said;
+        last = c.messageText;
+    }
+    CHECK (finite);
+    CHECK (loudest > 0.3f);
+    CHECK (std::isfinite (c.player.loudness.momentary()) && c.player.loudness.momentary() > -30.0);
+    CHECK_EQ (said, 1);
+    CHECK (c.messageText.contains ("Breaker"));
+    if (auto* chain = c.player.chain(); chain != nullptr && chain->plugins.size() == 2)
+    {
+        CHECK_EQ (dynamic_cast<Painter*> (chain->plugins[0].get())->resets, 1);
+        // The one that's always wrong isn't reset on every block.
+        const int n = dynamic_cast<Painter*> (chain->plugins[1].get())->resets;
+        CHECK (n >= 1 && n <= 4);
+    }
+    // Said once: dismissed, it stays so.
+    c.say ({});
+    for (int k = 0; k < 20; ++k) { c.player.renderForTest (l.data(), r.data(), 512); test::waitFor ([] { return false; }, 10); }
+    CHECK (c.messageText.isEmpty());
 }

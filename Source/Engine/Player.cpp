@@ -502,8 +502,26 @@ void Player::process (float* l, float* r, int n)
             }
             midi.clear();
             p->processBlock (view, midi);
-            std::copy_n (view.getReadPointer (0), n, l);
-            std::copy_n (view.getReadPointer (outs > 1 && ch > 1 ? 1 : 0), n, r);
+            const float* outL = view.getReadPointer (0);
+            const float* outR = view.getReadPointer (outs > 1 && ch > 1 ? 1 : 0);
+            // Output that isn't numbers would stay in the meters and the plug-ins after it: this
+            // block goes past the plug-in as it was, and the plug-in starts afresh, once a second at most (0027).
+            float check = 0.0f;
+            for (int i = 0; i < n; ++i) check += outL[i] * 0.0f + outR[i] * 0.0f;
+            const bool numbers = check == 0.0f;
+            if (k < c->untilReset.size())
+            {
+                auto& wait = c->untilReset[k];
+                wait = std::max (0, wait - n);
+                if (! numbers)
+                {
+                    c->broken.fetch_or (std::uint64_t (1) << k);
+                    if (wait == 0) { p->reset(); wait = (int) deviceRate.load(); }
+                }
+            }
+            if (! numbers) continue;
+            std::copy_n (outL, n, l);
+            std::copy_n (outR, n, r);
         }
     }
 

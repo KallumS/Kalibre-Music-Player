@@ -96,12 +96,12 @@ std::vector<cd::Album> lookUp (const cd::Toc& toc, juce::String& error)
                                              .withExtraHeaders ("User-Agent: KalibrePlayer/" KP_VERSION "\r\nAccept: application/json")
                                              .withConnectionTimeoutMs (15000)
                                              .withStatusCode (&status));
-    if (! stream) { error = "MusicBrainz couldn't be reached"; return {}; }
+    if (! stream) { error = "MusicBrainz can't be reached"; return {}; }
     const auto body = stream->readEntireStreamAsString();
-    if (status == 404) { error = "MusicBrainz doesn't know this disc"; return {}; }
-    if (status != 200) { error = "MusicBrainz answered " + juce::String (status); return {}; }
+    if (status == 404) { error = "not on MusicBrainz"; return {}; }
+    if (status != 200) { error = "MusicBrainz error " + juce::String (status); return {}; }
     auto albums = cd::parseLookup (body.toStdString(), cd::discId (toc));
-    if (albums.empty()) error = "MusicBrainz doesn't know this disc";
+    if (albums.empty()) error = "not on MusicBrainz";
     return albums;
 }
 

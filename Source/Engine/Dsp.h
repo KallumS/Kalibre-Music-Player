@@ -64,6 +64,11 @@ struct PluginChain
 {
     std::vector<std::unique_ptr<juce::AudioPluginInstance>> plugins;
     std::vector<bool> bypassed;
+    // Those whose output wasn't numbers, a bit each (the first 64): set by the audio thread, told
+    // by the window, once for each in a chain (0027).
+    std::atomic<std::uint64_t> broken { 0 };
+    std::uint64_t told = 0;                    // the window's own
+    std::array<int, 64> untilReset {};         // the audio thread's own: frames before one may be reset again
 };
 
 // The last moments of what was played, for the visualisers (written by the audio thread, read by the window).

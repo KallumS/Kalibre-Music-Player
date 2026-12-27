@@ -84,6 +84,18 @@ int main (int argc, char** argv)
     snap ("Theme Porcelain");
     theme::usePalette (0);
 
+    // A newer version said (0029), and a drive that's away (0024).
+    main.layoutView().setLayout (layout::presets().front().root);
+    c.say ({});
+    c.heardAboutUpdates (R"({"tag_name":"v99.0.0","html_url":"https://github.com/KallumS/Kalibre-Music-Player/releases/tag/v99.0.0"})");
+    snap ("A Newer Version");
+    c.newRelease.reset();
+    const auto unplugged = music.getSiblingFile ("Unplugged");
+    music.moveFileTo (unplugged);
+    c.rescan();
+    test::waitFor ([&] { return c.libraryCount() == 0 && ! c.scanning(); });
+    snap ("A Drive Away");
+
     // The windows the player opens for work on files, each drawn on its own.
     auto snapWindow = [&] (const juce::String& name, std::function<void()> open)
     {
@@ -110,6 +122,8 @@ int main (int argc, char** argv)
     snapWindow ("Convert", [&] { dialogs::convert (main.ctx, some); });
     snapWindow ("Rename Files", [&] { dialogs::fileOperation (main.ctx, some, dialogs::FileOp::move); });
     snapWindow ("Preferences", [&] { dialogs::preferences (main.ctx, 1); });
+    snapWindow ("Preferences Library", [&] { dialogs::preferences (main.ctx, 0); });
+    snapWindow ("Preferences Appearance", [&] { dialogs::preferences (main.ctx, 4); });
     snapWindow ("Add-ons", [&]
     {
         for (auto& f : juce::File (KP_SOURCE_DIR).getChildFile ("Addons").findChildFiles (juce::File::findFiles, false, "*.lua"))

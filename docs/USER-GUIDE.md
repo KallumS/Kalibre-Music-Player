@@ -4,7 +4,7 @@
 
 Kalibre Player plays, organises, tags and converts your music, on an Apple
 silicon Mac, Windows or Linux. This guide covers every part of it, as of
-version 0.3.3. Its icon is Kalibre's K on a blue tile, with level bars down
+version 0.4.0. Its icon is Kalibre's K on a blue tile, with level bars down
 its side.
 
 The keys are written as a Mac has them. **On Windows and Linux, Command is
@@ -59,7 +59,10 @@ playlist, or open them with **File > Open…** (Command-O).
 
 **Which version you have**: Kalibre Player > About Kalibre Player on a Mac,
 Help > About Kalibre Player on Windows and Linux. What changed in each
-version is in [CHANGES.md](CHANGES.md).
+version is in [CHANGES.md](CHANGES.md). When there's a newer one, the message
+line says so as the player starts, with **View Release…** to open its page.
+(It asks GitHub, and sends nothing about you or your music. Preferences >
+Appearance turns it off.)
 
 **Updating**: download the new version the same way and put it in place of
 the old (on a Mac, drag it into Applications and choose Replace; on Windows,
@@ -155,7 +158,10 @@ choose **Make It a Playlist of Its Own** to freeze one.
 - **Add a folder**: **Add a Folder…** in the library panel, or
   Preferences > Library. Add as many as you like. The library **watches**
   them: music added, changed or removed there shows up within seconds.
-  **File > Look Through the Library Again** reads everything afresh.
+  **File > Rescan Library** looks for changes at once.
+- **Music on another drive**: unplug it and its tracks leave the library's
+  lists until it's back, a few seconds after you plug it in. Nothing about
+  them is lost. Preferences > Library shows such a folder as not available.
 - **Search** (Command-F): type words to find tracks with all of them
   anywhere ("miles blue"), or a query to find exactly:
 
@@ -238,6 +244,8 @@ is taken away.
   the ReplayGain tags out). **Replace Files Already There** overwrites.
 - Tags and covers go with the files. It uses every core; the message line
   shows how far it's got, with **Stop**.
+- A file that can't be read to its end, or written whole (a drive unplugged,
+  a full disk), isn't made at all, and the message line names it and says why.
 
 ## 9. Audio CDs
 
@@ -266,7 +274,7 @@ the volume between a quiet old record and a loud new one.
   (grouped by their album tags) measures the chosen tracks and writes the
   tags. **Remove ReplayGain Tags** takes them out.
 - Preferences > Playback has the **preamps** (louder or quieter overall,
-  with and without ReplayGain) and **Turn down a track whose peak would clip**.
+  with and without ReplayGain) and **Prevent clipping**.
 
 ## 11. Sound: equaliser, crossfade, plug-ins, output
 
@@ -413,11 +421,11 @@ Linux (Command-,).
 
 | Tab | What's in it |
 |---|---|
-| Library | The folders the library watches (Add a Folder…, Remove, Look Through Again), and whether choosing in the library fills the Library Selection playlist |
+| Library | The folders the library watches (Add a Folder…, Remove, Rescan), which of them aren't available, and whether choosing in the library fills the Library Selection playlist |
 | Playback | The output device; ReplayGain (which gain, preamps, clipping, measuring tracks without it); crossfade |
 | Plug-ins | The effect chain, and the plug-ins found (scan here) |
 | Keyboard Shortcuts | Every command's keys |
-| Appearance | The theme and the text size |
+| Appearance | The theme, the text size, and whether to check for a new version |
 
 ## 18. Where things are kept
 
@@ -438,11 +446,14 @@ folder to keep a backup.
 | What happens | What to do |
 |---|---|
 | No sound | Preferences > Playback: choose the output device and click Test. Check the volume (the transport's slider, and Mute). |
-| "Couldn't play …" in the message line | The file is missing, or damaged, or not audio. Edit > Remove Missing Files clears missing ones from a playlist. |
+| "Can't play …" in the message line | The file is missing, or damaged, or not audio. Edit > Remove Missing Files clears missing ones from a playlist. |
 | The Mac says it can't be opened | Right-click Kalibre Player > Open, then Open (the first time only). |
 | Windows says it protected your PC | More info > Run anyway (the first time only). |
 | A plug-in crashed the player | Start it again: the chain is kept, so remove that plug-in in Preferences > Plug-ins. A plug-in that crashed while scanning is skipped next time. |
-| The library hasn't noticed new files | File > Look Through the Library Again. |
+| The library hasn't noticed new files | File > Rescan Library. |
+| A folder's tracks have gone from the library | Its drive isn't connected (Preferences > Library says "not available"). Plug it in: they come back by themselves. |
+| "Library and settings not saved" | The disk is full, or the folder in [section 18](#18-where-things-are-kept) can't be written to. The player tries again every minute; what was saved before is kept. |
+| "Plug-in output not valid" | That plug-in stopped giving sound. The music goes past it until it recovers; if it keeps on, remove it in Preferences > Plug-ins. |
 | Tags can't be written | Files inside archives can't be changed, and nor can files you don't have permission to change. |
 | Rip Audio CD finds no CD | Wait for the disc to settle; on Linux, be in the "cdrom" group. If MusicBrainz doesn't know the disc, name the tracks yourself before ripping. |
 | An add-on misbehaves | View > Add-ons shows its error; Turn On or Off stops it. |

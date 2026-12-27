@@ -1,4 +1,6 @@
 #include "Encoder.h"
+#include "KeptFile.h"
+#include "Resampling.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -8,8 +10,6 @@ extern "C"
 #include <libavformat/avformat.h>
 #include <libavutil/audio_fifo.h>
 #include <libavutil/channel_layout.h>
-#include <libavutil/opt.h>
-#include <libswresample/swresample.h>
 }
 
 #include <algorithm>
@@ -55,31 +55,43 @@ namespace
 {
 //==============================================================================
 // WAV, AIFF, FLAC, Vorbis: JUCE's writers.
+// They write the last of the file, and its header again, as they're deleted, and own the
+// stream they're given: so they're given a way through to the file, which says how it went (0026).
+struct Through : public juce::OutputStream
+{
+    explicit Through (KeptFile& f) : file (f) {}
+    void flush() override { file.flush(); }
+    bool setPosition (juce::int64 p) override { return file.setPosition (p); }
+    juce::int64 getPosition() override { return file.getPosition(); }
+    bool write (const void* data, size_t n) override { return file.write (data, n); }
+    KeptFile& file;
+};
+
 class JuceEncoder : public Encoder
 {
 public:
-    std::unique_ptr<juce::AudioFormatWriter> writer;
+    std::unique_ptr<KeptFile> file;
+    std::unique_ptr<juce::AudioFormatWriter> writer;   // before the file it writes to goes
     bool write (const float* const* ch, int frames) override { return writer->writeFromFloatArrays (ch, (int) writer->getNumChannels(), frames); }
-    bool finish() override { writer.reset(); return true; }
+    bool finish() override { writer.reset(); return file->close(); }
 };
 
 //==============================================================================
 // MP3, AAC, ALAC, Opus, WavPack: FFmpeg's.
 int writePacket (void* opaque, const uint8_t* buf, int size)
 {
-    auto* out = static_cast<juce::FileOutputStream*> (opaque);
+    auto* out = static_cast<KeptFile*> (opaque);
     return out->write (buf, (size_t) size) ? size : AVERROR (EIO);
 }
 
 int64_t seekOut (void* opaque, int64_t offset, int whence)
 {
-    auto* out = static_cast<juce::FileOutputStream*> (opaque);
+    auto* out = static_cast<KeptFile*> (opaque);
     if (whence & AVSEEK_SIZE) return -1;
     whence &= ~AVSEEK_FORCE;
     int64_t target = offset;
     if (whence == SEEK_CUR) target = out->getPosition() + offset;
     else if (whence == SEEK_END) return -1;
-    out->flush();
     return out->setPosition (target) ? target : -1;
 }
 
@@ -94,14 +106,13 @@ public:
                               : s.format == "opus" ? "libopus" : s.format == "wavpack" ? "wavpack" : nullptr;
         const char* muxer = s.format == "mp3" ? "mp3" : (s.format == "aac" || s.format == "alac") ? "ipod" : s.format == "opus" ? "opus" : "wv";
         const AVCodec* codec = codecName ? avcodec_find_encoder_by_name (codecName) : nullptr;
-        if (! codec) { error = "this player can't write that format"; return false; }
+        if (! codec) { error = "the format can't be written"; return false; }
         inChannels = channels;
         inRate = (int) rate;
 
-        file.deleteFile();
-        out = std::make_unique<juce::FileOutputStream> (file);
-        if (! out->openedOk()) { error = "the file couldn't be written"; return false; }
-        if (avformat_alloc_output_context2 (&fmt, nullptr, muxer, nullptr) < 0 || ! fmt) { error = "the file couldn't be made"; return false; }
+        out = std::make_unique<KeptFile> (file);
+        if (! out->ok()) { error = "the file can't be written"; return false; }
+        if (avformat_alloc_output_context2 (&fmt, nullptr, muxer, nullptr) < 0 || ! fmt) { error = "the file can't be written"; return false; }
         const int bufferSize = 64 * 1024;
         io = avio_alloc_context ((unsigned char*) av_malloc (bufferSize), bufferSize, 1, out.get(), nullptr, writePacket, seekOut);
         fmt->pb = io;
@@ -153,18 +164,19 @@ public:
         else if (s.format == "mp3" || s.format == "aac" || s.format == "opus") ctx->bit_rate = (int64_t) s.bitrate * 1000;
         if (s.format == "aac") ctx->profile = AV_PROFILE_AAC_LOW;
         if (fmt->oformat->flags & AVFMT_GLOBALHEADER) ctx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-        if (avcodec_open2 (ctx, codec, nullptr) < 0) { error = "the encoder couldn't start with these settings"; return false; }
+        if (avcodec_open2 (ctx, codec, nullptr) < 0) { error = "the encoder can't use these settings"; return false; }
 
         stream = avformat_new_stream (fmt, nullptr);
         avcodec_parameters_from_context (stream->codecpar, ctx);
         stream->time_base = ctx->time_base;
-        if (avformat_write_header (fmt, nullptr) < 0) { error = "the file's header couldn't be written"; return false; }
+        if (avformat_write_header (fmt, nullptr) < 0) { error = "the file can't be written"; return false; }
 
         AVChannelLayout layout {};
         av_channel_layout_default (&layout, channels);
         swr_alloc_set_opts2 (&swr, &ctx->ch_layout, ctx->sample_fmt, encRate, &layout, AV_SAMPLE_FMT_FLTP, inRate, 0, nullptr);
         av_channel_layout_uninit (&layout);
-        if (! swr || swr_init (swr) < 0) { error = "the resampler couldn't start"; return false; }
+        if (swr) bestResampling (swr);
+        if (! swr || swr_init (swr) < 0) { error = "the sample rate can't be converted"; return false; }
         fifo = av_audio_fifo_alloc (ctx->sample_fmt, channels, 4096);
         frame = av_frame_alloc();
         packet = av_packet_alloc();
@@ -182,7 +194,7 @@ public:
         if (got > 0) av_audio_fifo_write (fifo, (void**) converted, got);
         av_freep (&converted[0]);
         av_freep (&converted);
-        return drain (false);
+        return got >= 0 && drain (false);
     }
 
     bool finish() override
@@ -198,17 +210,18 @@ public:
             av_freep (&converted[0]);
             av_freep (&converted);
         }
-        bool ok = drain (true);
+        bool ok = drain (true);   // each step asked, the later ones done all the same
         ok = send (nullptr) && ok;
         ok = av_write_trailer (fmt) == 0 && ok;
         avio_flush (io);
-        out->flush();
+        ok = io->error == 0 && ok;
+        ok = out->close() && ok;
         cleanup();
         return ok;
     }
 
 private:
-    std::unique_ptr<juce::FileOutputStream> out;
+    std::unique_ptr<KeptFile> out;
     AVFormatContext* fmt = nullptr;
     AVIOContext* io = nullptr;
     AVCodecContext* ctx = nullptr;
@@ -277,17 +290,17 @@ std::unique_ptr<Encoder> Encoder::create (const juce::File& file, const EncodeSe
         else if (s.format == "aiff") format = std::make_unique<juce::AiffAudioFormat>();
         else if (s.format == "flac") format = std::make_unique<juce::FlacAudioFormat>();
         else format = std::make_unique<juce::OggVorbisAudioFormat>();
-        file.deleteFile();
-        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
-        if (! static_cast<juce::FileOutputStream*> (stream.get())->openedOk()) { error = "the file couldn't be written"; return nullptr; }
+        auto e = std::make_unique<JuceEncoder>();
+        e->file = std::make_unique<KeptFile> (file);
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<Through> (*e->file);
+        if (! e->file->ok()) { error = "the file can't be written"; return nullptr; }
         const int bits = s.format == "vorbis" ? 32 : std::clamp (s.bitDepth, 16, 24);
         // Vorbis' quality is an index into JUCE's list of qualities (0 to 10).
         const int qualityIndex = s.format == "vorbis" ? std::clamp (s.quality < 0 ? 6 : s.quality, 0, (int) format->getQualityOptions().size() - 1) : 0;
         auto writer = format->createWriterFor (stream,
                                                juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels)
                                                    .withBitsPerSample (bits).withQualityOptionIndex (qualityIndex));
-        if (! writer) { error = "that format can't keep " + juce::String (channels) + " channels at " + juce::String (rate) + " Hz"; return nullptr; }
-        auto e = std::make_unique<JuceEncoder>();
+        if (! writer) { error = "the format can't hold " + juce::String (channels) + " channels at " + juce::String (rate) + " Hz"; return nullptr; }
         e->writer = std::move (writer);
         return e;
     }

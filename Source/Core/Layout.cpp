@@ -201,7 +201,7 @@ static std::optional<Node> fromJ (const json& j)
     return n;
 }
 
-std::string toJson (const Node& n) { return toJ (n).dump (1); }
+std::string toJson (const Node& n) { return toJ (n).dump (1, ' ', false, json::error_handler_t::replace); }
 
 std::optional<Node> fromJson (const std::string& s)
 {

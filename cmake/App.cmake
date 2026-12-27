@@ -71,6 +71,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 # The engine and the window, shared by the app, its tests and the renderer.
 add_library(KPApp STATIC
     Source/App/PluginWindows.cpp
+    Source/Engine/KeptFile.cpp
     Source/Engine/Decoder.cpp
     Source/Engine/Encoder.cpp
     Source/Engine/Sources.cpp
@@ -177,7 +178,7 @@ target_link_libraries(KalibrePlayer PRIVATE
 if(KP_BUILD_TESTS)
     juce_add_console_app(KPAppTests PRODUCT_NAME "Kalibre Player App Tests")
     target_sources(KPAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestFormats.cpp Tests/App/TestPlayer.cpp
-                                      Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp)
+                                      Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp Tests/App/TestFromKalibre.cpp)
     target_include_directories(KPAppTests PRIVATE Tests)
     target_compile_definitions(KPAppTests PRIVATE JUCE_STANDALONE_APPLICATION=1 KP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(KPAppTests PRIVATE KPApp juce::juce_recommended_config_flags)

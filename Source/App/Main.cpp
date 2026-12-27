@@ -96,7 +96,8 @@ public:
         media::install (*controller);
         keepXErrorsQuiet();   // Linux: an X error noted, never the end of the player (0023)
         if (controller->library.size() == 0 && controller->library.folders.empty())
-            controller->say ("Welcome. Add a folder of music to the library (the library panel's Add a Folder), or drop files on the playlist.");
+            controller->say ("Add a folder of music to the library, or drop files on the playlist.");
+        controller->askAboutUpdates();
         anotherInstanceStarted (commandLine);
     }
 

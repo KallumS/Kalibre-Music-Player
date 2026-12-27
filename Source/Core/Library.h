@@ -36,6 +36,8 @@ public:
     // Adds or replaces a track (by location); keeps when it was first added.
     void put (Track);
     bool remove (const std::string& location);
+    // Many at once; returns how many were there.
+    int remove (const std::vector<std::string>& locations);
     // Takes out every track in a folder (one no longer watched).
     int removeUnder (const std::string& folder);
     // A file renamed or moved: its track keeps its place and its added time.
@@ -46,6 +48,11 @@ public:
     static const std::string& defaultSortPattern();
 
     std::vector<std::string> folders;       // the folders watched, as given
+    // Those of them that aren't there now (a drive unplugged): their tracks are kept,
+    // and found again when they're back, but search() passes them over (0024).
+    std::vector<std::string> away;
+    bool isAway (const std::string& location) const;
+    size_t shown() const;                   // the tracks that aren't away
     std::uint64_t revision() const { return rev; }   // goes up on each change
 
     std::string toJson() const;

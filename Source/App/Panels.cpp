@@ -113,7 +113,7 @@ void NowPlayingView::paint (Graphics& g)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawText ("Nothing is playing. Double-click a track to play it.", area, Justification::topLeft);
+        g.drawText ("Nothing playing. Double-click a track to start.", area, Justification::topLeft);
         return;
     }
     const auto pattern = ctx.c.settings.get ("nowPlayingPattern",

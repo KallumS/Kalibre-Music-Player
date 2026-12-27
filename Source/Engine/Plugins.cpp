@@ -63,7 +63,7 @@ juce::String Plugins::apply (Player& player)
         chain->bypassed.push_back (s.bypassed);
     }
     player.setChain (std::move (chain));
-    return failed.isEmpty() ? juce::String() : failed.joinIntoString (", ") + (failed.size() == 1 ? " didn't" : " didn't") + " open.";
+    return failed.isEmpty() ? juce::String() : "Plug-ins not opened: " + failed.joinIntoString (", ") + ".";
 }
 
 std::unique_ptr<juce::XmlElement> Plugins::toXml() const

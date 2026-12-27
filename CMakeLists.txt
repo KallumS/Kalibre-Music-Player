@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KalibrePlayer VERSION 0.3.4 LANGUAGES C CXX)
+project(KalibrePlayer VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,6 +59,7 @@ add_library(KPCore STATIC
     Source/Core/Tagging.cpp
     Source/Core/Layout.cpp
     Source/Core/Loudness.cpp
+    Source/Core/Updates.cpp
     Source/Core/Addons.cpp)
 target_include_directories(KPCore PUBLIC Source/Core ThirdParty)
 target_link_libraries(KPCore PUBLIC KPLua)
@@ -79,7 +80,8 @@ if(KP_BUILD_TESTS)
         Tests/Core/TestAudioCd.cpp
         Tests/Core/TestTagging.cpp
         Tests/Core/TestLayout.cpp
-        Tests/Core/TestAddons.cpp)
+        Tests/Core/TestAddons.cpp
+        Tests/Core/TestUpdates.cpp)
     target_include_directories(KPTests PRIVATE Tests)
     target_link_libraries(KPTests PRIVATE KPCore)
     add_test(NAME Core COMMAND KPTests)

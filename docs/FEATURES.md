@@ -1,6 +1,6 @@
 # Features
 
-What was asked for, and where it stands (0.3.3). ✅ done, and tested
+What was asked for, and where it stands (0.4.0). ✅ done, and tested
 automatically on CI; 🟡 done and built on every system, but no automated test
 can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 
@@ -15,18 +15,19 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 | ✅ ReplayGain | Track, album, smart; preamps; clipping prevention; tracks without tags measured on the fly (EBU R128, -18 LUFS). Scanner writes tags by track or album. Tests: R128 against EBU's sine, album gating, tag reading, gains applied in playback. |
 | ✅ Equaliser | Ten bands, presets, preamp. Test: at 0 dB it leaves the sound exactly alone. |
 | ✅ Crossfade | Equal-power, 0–12 s, on automatic track changes. Test: two 1 s tracks with 0.5 s crossfade last 1.5 s. Manual skips cut (with a 20 ms fade on pause). |
-| 🟡 VST3 and AU | JUCE's hosting, scanned in Preferences > Plug-ins (a crashing plug-in is skipped next scan), chained after the EQ, editors in their own windows (closed, the plug-in told, before the chain changes: 0022), settings kept. |
+| 🟡 VST3 and AU | JUCE's hosting, scanned in Preferences > Plug-ins (a crashing plug-in is skipped next scan), chained after the EQ, editors in their own windows (closed, the plug-in told, before the chain changes: 0022), settings kept. One whose output stops being valid is passed over and reset (0027; tested with a made-up plug-in). |
+| ✅ Changing sample rate | One long filter for playing and converting (0028). Test: tones to 20 kHz keep their level, and nothing audible is added. |
 | ✅ Oscilloscope, goniometer | Also spectrum, peak/RMS meter and R128 loudness. Seen in the renders. |
 
 ## Library, tagging and files
 
 | | |
 |---|---|
-| ✅ Watched folders | FSEvents on the Mac (🟡), a timer elsewhere; rescans read only what changed. Test: a folder added is scanned into the library. |
+| ✅ Watched folders | FSEvents on the Mac (🟡), a timer elsewhere; rescans read only what changed. Tests: a folder added is scanned into the library; one that's away (a drive unplugged) keeps its tracks and dates, and is noticed when it's back (0024). |
 | ✅ Queries and browsing | foobar2000's query syntax (HAS, IS, GREATER, LESS, EQUAL, AFTER, BEFORE, MISSING, PRESENT, DURING LAST, NOT/AND/OR, SORT BY); three facet columns, each any field. Autoplaylists. 36 core tests. |
 | ✅ Batch tagging | Tag editor for many tracks (<multiple values>), tags from file names, track numbering. Tags tested in nine formats. |
 | ✅ Renaming and moving | By title-formatting patterns, with a preview; playlists and the library follow the file. |
-| ✅ Format conversion | FLAC, ALAC, WavPack, WAV, AIFF, MP3 (LAME VBR/CBR), AAC, Opus (libopus), Vorbis; tags and covers copied; optional ReplayGain applied; every core. Tested. |
+| ✅ Format conversion | FLAC, ALAC, WavPack, WAV, AIFF, MP3 (LAME VBR/CBR), AAC, Opus (libopus), Vorbis; tags and covers copied; optional ReplayGain applied; every core. A file cut short in reading or writing isn't made (0026). Tested, in every format. |
 | 🟡 CD ripping | The CD's AIFF files converted, named and tagged from MusicBrainz (editable before ripping). |
 
 ## Customisation and add-ons
@@ -37,6 +38,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 | ✅ Mini player | View > Mini Player: a strip with the cover, what's playing, the seek bar and Previous/Play/Next, in front of other windows. Tested; the window's behaviour on the Mac is 🟡. |
 | ✅ Themes | Kalibre's twelve, and text size. |
 | ✅ Keyboard shortcuts | Every command, changed in Preferences, kept. |
+| 🟡 A newer version said | GitHub asked at start; View Release… in the message line; off in Preferences (0029). Reading the answer is tested; the asking can't be until there's a release. |
 | ✅ Lua add-ons | Events, menus, timers, playback, library, playlists, tags, settings; imported from .lua, folders or .zip; stopped if they run away. Tested against a fake and the real controller; four examples. |
 
 ## Systems
@@ -57,7 +59,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 
 ## To try by hand
 
-A real audio CD (play and rip) on each system; AU and VST3 plug-ins and their
+A real drive unplugged while its music is in the library, and plugged in again; a real audio CD (play and rip) on each system; AU and VST3 plug-ins and their
 windows (one open while the chain changes, on the Mac: 0022); the media keys (Mac, Windows); folder watching on Windows; the mini
 player on Windows and Linux.
 

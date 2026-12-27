@@ -29,6 +29,12 @@ void LibraryScanner::deliver (Batch b)
     juce::MessageManager::callAsync ([this, a = alive, b = std::move (b)]() mutable { if (*a && onBatch) onBatch (std::move (b)); });
 }
 
+bool LibraryScanner::isAway (const juce::String& folder)
+{
+    const juce::File dir (folder);
+    return ! dir.isDirectory() || dir.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 0;
+}
+
 void LibraryScanner::run()
 {
     std::set<std::string> seen;
@@ -90,16 +96,28 @@ void LibraryScanner::run()
         juce::String error;
         if (tagio::read (path, t, error)) { batch.found.push_back (std::move (t)); send (false); }
     }
-    // What the library has in these folders that's no longer there.
+    // Asked last, so a drive unplugged while it was being read is away too.
+    const auto slashed = [] (const juce::String& f) { auto s = f.replaceCharacter ('\\', '/'); return s.endsWithChar ('/') ? s : s + "/"; };
+    juce::StringArray awayFolders, looked;
+    for (auto& f : folders)
+    {
+        // One that's there with nothing in it is away only if there was music in it.
+        const auto inside = slashed (f);
+        looked.add (inside);
+        const bool away = isAway (f)
+            && (! juce::File (f).isDirectory()
+                || std::any_of (known.begin(), known.end(), [&] (auto& k) { return juce::String::fromUTF8 (location::container (k.first).c_str()).replaceCharacter ('\\', '/').startsWith (inside); }));
+        (away ? batch.away : batch.here).push_back (f.toStdString());
+        if (away) awayFolders.add (inside);
+    }
+    // What the library has in these folders that's no longer there. Nothing in a folder that's away has gone.
     for (auto& [loc, k] : known)
     {
         if (seen.count (loc)) continue;
         const auto container = juce::String::fromUTF8 (location::container (loc).c_str()).replaceCharacter ('\\', '/');
-        for (auto& f : folders)
-        {
-            auto folder = f.replaceCharacter ('\\', '/');
-            if (container.startsWith (folder.endsWithChar ('/') ? folder : folder + "/")) { batch.gone.push_back (loc); break; }
-        }
+        const auto holds = [&container] (const juce::String& folder) { return container.startsWith (folder); };
+        if (std::any_of (awayFolders.begin(), awayFolders.end(), holds)) continue;
+        if (std::any_of (looked.begin(), looked.end(), holds)) batch.gone.push_back (loc);
     }
     batch.finished = true;
     batch.status = {};

@@ -134,7 +134,7 @@ std::unique_ptr<juce::InputStream> trackStream (std::unique_ptr<SectorReader> r,
 std::unique_ptr<juce::InputStream> openLocation (const std::string& l, juce::String& error)
 {
     auto where = split (l);
-    if (! where) { error = "it isn't a CD track"; return nullptr; }
+    if (! where) { error = "not a CD track"; return nullptr; }
     auto disc = readToc (where->first, error);
     if (! disc) return nullptr;
     const int index = where->second - disc->toc.firstTrack;
@@ -194,19 +194,19 @@ std::vector<Drive> drives()
 std::unique_ptr<SectorReader> open (const std::string& device, juce::String& error)
 {
     HANDLE h = openHandle (device);
-    if (h == INVALID_HANDLE_VALUE) { error = "the drive couldn't be opened"; return nullptr; }
+    if (h == INVALID_HANDLE_VALUE) { error = "the drive can't be opened"; return nullptr; }
     return std::make_unique<WinReader> (h);
 }
 
 std::optional<Disc> readToc (const std::string& device, juce::String& error)
 {
     HANDLE h = openHandle (device);
-    if (h == INVALID_HANDLE_VALUE) { error = "the drive couldn't be opened"; return std::nullopt; }
+    if (h == INVALID_HANDLE_VALUE) { error = "the drive can't be opened"; return std::nullopt; }
     CDROM_TOC toc {};
     DWORD got = 0;
     const bool ok = DeviceIoControl (h, IOCTL_CDROM_READ_TOC, nullptr, 0, &toc, sizeof toc, &got, nullptr) != 0;
     CloseHandle (h);
-    if (! ok) { error = "there's no audio CD in the drive"; return std::nullopt; }
+    if (! ok) { error = "no audio CD in the drive"; return std::nullopt; }
     auto lbaOf = [] (const TRACK_DATA& t) { return (long) ((t.Address[1] * 60 + t.Address[2]) * 75 + t.Address[3]) - 150; };
     std::vector<long> starts;
     std::vector<bool> data;
@@ -217,7 +217,7 @@ std::optional<Disc> readToc (const std::string& device, juce::String& error)
         data.push_back ((toc.TrackData[k].Control & 4) != 0);
     }
     auto disc = discFrom (toc.FirstTrack, starts, data, lbaOf (toc.TrackData[n]));
-    if (disc.firstLba.empty()) { error = "the disc has no audio"; return std::nullopt; }
+    if (disc.firstLba.empty()) { error = "no audio on the disc"; return std::nullopt; }
     return disc;
 }
 
@@ -259,16 +259,16 @@ std::vector<Drive> drives()
 std::unique_ptr<SectorReader> open (const std::string& device, juce::String& error)
 {
     const int fd = ::open (device.c_str(), O_RDONLY | O_NONBLOCK);
-    if (fd < 0) { error = "the drive couldn't be opened (is the user in the cdrom group?)"; return nullptr; }
+    if (fd < 0) { error = "the drive can't be opened (add the user to the cdrom group)"; return nullptr; }
     return std::make_unique<LinuxReader> (fd);
 }
 
 std::optional<Disc> readToc (const std::string& device, juce::String& error)
 {
     const int fd = ::open (device.c_str(), O_RDONLY | O_NONBLOCK);
-    if (fd < 0) { error = "the drive couldn't be opened"; return std::nullopt; }
+    if (fd < 0) { error = "the drive can't be opened"; return std::nullopt; }
     cdrom_tochdr hdr {};
-    if (ioctl (fd, CDROMREADTOCHDR, &hdr) != 0) { ::close (fd); error = "there's no audio CD in the drive"; return std::nullopt; }
+    if (ioctl (fd, CDROMREADTOCHDR, &hdr) != 0) { ::close (fd); error = "no audio CD in the drive"; return std::nullopt; }
     std::vector<long> starts;
     std::vector<bool> data;
     long leadOut = 0;
@@ -277,21 +277,21 @@ std::optional<Disc> readToc (const std::string& device, juce::String& error)
         cdrom_tocentry e {};
         e.cdte_track = (unsigned char) (t > hdr.cdth_trk1 ? CDROM_LEADOUT : t);
         e.cdte_format = CDROM_LBA;
-        if (ioctl (fd, CDROMREADTOCENTRY, &e) != 0) { ::close (fd); error = "the disc's contents couldn't be read"; return std::nullopt; }
+        if (ioctl (fd, CDROMREADTOCENTRY, &e) != 0) { ::close (fd); error = "the disc's contents can't be read"; return std::nullopt; }
         if (t > hdr.cdth_trk1) leadOut = e.cdte_addr.lba;
         else { starts.push_back (e.cdte_addr.lba); data.push_back ((e.cdte_ctrl & CDROM_DATA_TRACK) != 0); }
     }
     ::close (fd);
     auto disc = discFrom (hdr.cdth_trk0, starts, data, leadOut);
-    if (disc.firstLba.empty()) { error = "the disc has no audio"; return std::nullopt; }
+    if (disc.firstLba.empty()) { error = "no audio on the disc"; return std::nullopt; }
     return disc;
 }
 
 #else   // The Mac reads CDs as files (CdDrive.cpp).
 
 std::vector<Drive> drives() { return {}; }
-std::unique_ptr<SectorReader> open (const std::string&, juce::String& error) { error = "not on this system"; return nullptr; }
-std::optional<Disc> readToc (const std::string&, juce::String& error) { error = "not on this system"; return std::nullopt; }
+std::unique_ptr<SectorReader> open (const std::string&, juce::String& error) { error = "not available on this system"; return nullptr; }
+std::optional<Disc> readToc (const std::string&, juce::String& error) { error = "not available on this system"; return std::nullopt; }
 
 #endif
 

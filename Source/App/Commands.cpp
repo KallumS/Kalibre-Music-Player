@@ -38,7 +38,7 @@ void describe (juce::CommandID id, juce::ApplicationCommandInfo& info)
         case removePlaylist: set ("Remove Playlist", "File", {}); key ('w', cmd); break;
         case renamePlaylist: set ("Rename Playlist" + dots, "File", {}); break;
         case libraryFolders: set ("Library Folders" + dots, "File", "The folders the library watches"); break;
-        case rescanLibrary: set ("Look Through the Library Again", "File", {}); break;
+        case rescanLibrary: set ("Rescan Library", "File", {}); break;
         case importAddon: set ("Import Add-on" + dots, "File", "Add a Lua add-on (.lua, a folder or a .zip)"); break;
         case preferences: set ("Preferences" + dots, "File", {}); key (',', cmd); break;
         case playCd: set ("Play Audio CD", "File", {}); break;

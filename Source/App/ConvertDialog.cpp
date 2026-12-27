@@ -39,7 +39,7 @@ public:
             });
         };
         applyGain.setToggleState (ctl.settings.getBool ("convertApplyGain", false), dontSendNotification);
-        applyGain.setTooltip ("The ReplayGain is applied to the sound itself, and left out of the tags.");
+        applyGain.setTooltip ("Applies ReplayGain to the sound and leaves it out of the tags.");
         applyGain.onClick = [this] { changed(); };
         overwrite.setToggleState (ctl.settings.getBool ("convertOverwrite", false), dontSendNotification);
         overwrite.onClick = [this] { changed(); };
@@ -146,8 +146,8 @@ void runConversion (Context& ctx, std::vector<Track> tracks, ConvertOptions o, c
             int n = 0;
             for (auto& m : *made) n += m.empty() ? 0 : 1;
             auto errors = job.errorsSoFar();
-            if (errors.isEmpty()) ctl.say (title + ": " + String (n) + (n == 1 ? " file" : " files") + " made in " + o.folder.getFullPathName() + ".");
-            else ctl.say (title + ": " + String (n) + " made, " + String (errors.size()) + " not: " + errors.joinIntoString ("; "), true);
+            if (errors.isEmpty()) ctl.say (title + ": " + String (n) + (n == 1 ? " file" : " files") + " saved in " + o.folder.getFullPathName() + ".");
+            else ctl.say (title + ": " + String (n) + " saved, " + String (errors.size()) + " failed: " + errors.joinIntoString ("; "), true);
         });
 }
 
@@ -284,8 +284,8 @@ private:
 
     void lookUpAlbum()
     {
-        if (disc.toc.offsets.empty()) { status.setText ("The disc's table of contents couldn't be read: name the tracks here.", dontSendNotification); return; }
-        status.setText (String::fromUTF8 ("Asking MusicBrainz about this disc\xe2\x80\xa6"), dontSendNotification);
+        if (disc.toc.offsets.empty()) { status.setText ("Disc contents can't be read. Enter the names below.", dontSendNotification); return; }
+        status.setText (String::fromUTF8 ("Looking up the disc on MusicBrainz\xe2\x80\xa6"), dontSendNotification);
         auto toc = disc.toc;
         auto a = alive;
         Thread::launch ([this, toc, a]
@@ -295,11 +295,11 @@ private:
             MessageManager::callAsync ([this, a, found, error]
             {
                 if (! *a) return;
-                if (found.empty()) { status.setText ("Not found (" + error + "): name the tracks here.", dontSendNotification); return; }
+                if (found.empty()) { status.setText ("Names not found: " + error + ". Enter them below.", dontSendNotification); return; }
                 album = found.front();
                 album.trackTitles.resize (disc.tracks.size());
                 album.trackArtists.resize (disc.tracks.size());
-                status.setText ("Found on MusicBrainz" + String (found.size() > 1 ? " (the first of " + String ((int) found.size()) + " releases)" : "") + ".",
+                status.setText ("Found on MusicBrainz" + String (found.size() > 1 ? " (first of " + String ((int) found.size()) + " releases)" : "") + ".",
                                 dontSendNotification);
                 toFields();
             });
@@ -354,7 +354,7 @@ private:
 
 void convert (Context& ctx, const std::vector<std::string>& locations)
 {
-    if (locations.empty()) { ctx.c.say ("Choose tracks in the playlist first."); return; }
+    if (locations.empty()) { ctx.c.say ("No tracks selected. Select some in the playlist first."); return; }
     open ("Convert " + String ((int) locations.size()) + (locations.size() == 1 ? " Track" : " Tracks"), std::make_unique<ConvertDialog> (ctx, locations), 680, 560);
 }
 

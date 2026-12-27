@@ -65,7 +65,7 @@ bool openRef (const std::string& location, Opened& o, bool readOnly, juce::Strin
 {
     if (auto parts = location::split (location))
     {
-        if (! readOnly) { error = "files inside archives can't be changed"; return false; }
+        if (! readOnly) { error = "files in archives are read-only"; return false; }
         juce::MemoryBlock data;
         if (! sources::extract (juce::File (juce::String::fromUTF8 (parts->first.c_str())), parts->second, data, error)) return false;
         o.memory = std::make_unique<TagLib::ByteVectorStream> (TagLib::ByteVector ((const char*) data.getData(), (unsigned) data.getSize()));
@@ -74,14 +74,14 @@ bool openRef (const std::string& location, Opened& o, bool readOnly, juce::Strin
     else
     {
         const juce::File f (juce::String::fromUTF8 (location.c_str()));
-        if (! f.existsAsFile()) { error = "the file isn't there"; return false; }
+        if (! f.existsAsFile()) { error = "file not found"; return false; }
        #if JUCE_WINDOWS
         o.ref = std::make_unique<TagLib::FileRef> (f.getFullPathName().toWideCharPointer(), true, TagLib::AudioProperties::Average);
        #else
         o.ref = std::make_unique<TagLib::FileRef> (f.getFullPathName().toRawUTF8(), true, TagLib::AudioProperties::Average);
        #endif
     }
-    if (o.ref->isNull() || ! o.ref->file() || ! o.ref->file()->isValid()) { error = "its tags couldn't be read"; return false; }
+    if (o.ref->isNull() || ! o.ref->file() || ! o.ref->file()->isValid()) { error = "the tags can't be read"; return false; }
     return true;
 }
 
@@ -189,7 +189,7 @@ bool canWrite (const std::string& location)
 
 bool write (const std::string& location, const Tags& tags, juce::String& error)
 {
-    if (! canWrite (location)) { error = location::isArchive (location) ? "files inside archives can't be changed" : "the file can't be changed"; return false; }
+    if (! canWrite (location)) { error = location::isArchive (location) ? "files in archives are read-only" : "the file can't be changed"; return false; }
     Opened o;
     if (! openRef (location, o, false, error)) return false;
     auto* f = o.ref->file();
@@ -210,12 +210,12 @@ bool write (const std::string& location, const Tags& tags, juce::String& error)
         map.insert (tl (key), list);
     }
     auto refused = f->setProperties (map);
-    if (! f->save()) { error = "the file couldn't be saved"; return false; }
+    if (! f->save()) { error = "the file can't be saved"; return false; }
     if (! refused.isEmpty())
     {
         juce::StringArray names;
         for (auto& [k, v] : refused) names.add (juce::String::fromUTF8 (st (k).c_str()));
-        error = "this kind of file can't keep " + names.joinIntoString (", ");
+        error = "the format can't hold " + names.joinIntoString (", ");
     }
     return true;
 }

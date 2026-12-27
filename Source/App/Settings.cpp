@@ -1,4 +1,5 @@
 #include "Settings.h"
+#include "KeptFile.h"
 
 namespace kp
 {
@@ -27,7 +28,7 @@ bool Settings::getBool (const juce::String& k, bool f) const { return props->get
 void Settings::set (const juce::String& k, const juce::var& v) { props->setValue (k, v); }
 std::unique_ptr<juce::XmlElement> Settings::getXml (const juce::String& k) const { return props->getXmlValue (k); }
 void Settings::setXml (const juce::String& k, const juce::XmlElement* x) { props->setValue (k, x); }
-void Settings::save() { props->saveIfNeeded(); }
+bool Settings::save() { return props->saveIfNeeded(); }
 
 juce::String Settings::load (const juce::String& name) const
 {
@@ -37,11 +38,7 @@ juce::String Settings::load (const juce::String& name) const
 
 bool Settings::store (const juce::String& name, const juce::String& text) const
 {
-    // Written beside, then put in place: a crash mid-write never loses the library.
-    auto f = dir.getChildFile (name);
-    juce::TemporaryFile temp (f);
-    if (! temp.getFile().replaceWithText (text, false, false, "\n")) return false;
-    return temp.overwriteTargetFileWithTemporary();
+    return replaceText (dir.getChildFile (name), text);
 }
 
 } // namespace kp

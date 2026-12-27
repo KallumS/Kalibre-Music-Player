@@ -183,7 +183,7 @@ private:
         ctx.c.playlistEdited (ctx.c.playlists.active);
         const String verb = op == FileOp::rename ? "renamed" : op == FileOp::move ? "moved" : "copied";
         if (failed.isEmpty()) ctx.c.say (String (done) + (done == 1 ? " file " : " files ") + verb + ".");
-        else ctx.c.say (String (done) + " files " + verb + "; not " + failed.joinIntoString ("; ") + ".", true);
+        else ctx.c.say (String (done) + (done == 1 ? " file " : " files ") + verb + ". Not " + verb + ": " + failed.joinIntoString ("; ") + ".", true);
         if (auto* w = findParentComponentOfClass<DocumentWindow>()) w->closeButtonPressed();
     }
 };
@@ -191,7 +191,7 @@ private:
 
 void fileOperation (Context& ctx, const std::vector<std::string>& locations, FileOp op)
 {
-    if (locations.empty()) { ctx.c.say ("Choose tracks in the playlist first."); return; }
+    if (locations.empty()) { ctx.c.say ("No tracks selected. Select some in the playlist first."); return; }
     const String title = op == FileOp::rename ? "Rename Files" : op == FileOp::move ? "Move Files" : "Copy Files";
     open (title, std::make_unique<FileOperation> (ctx, locations, op), 680, 520);
 }
@@ -201,7 +201,7 @@ void fileOperation (Context& ctx, const std::vector<std::string>& locations, Fil
 
 void scanReplayGain (Context& ctx, const std::vector<std::string>& locations, bool albums)
 {
-    if (locations.empty()) { ctx.c.say ("Choose tracks in the playlist first."); return; }
+    if (locations.empty()) { ctx.c.say ("No tracks selected. Select some in the playlist first."); return; }
     auto locs = std::make_shared<std::vector<std::string>> (locations);
     auto results = std::make_shared<std::vector<std::optional<rg::Result>>> (locations.size());
     // The album each belongs to, by its tags.
@@ -242,8 +242,8 @@ void scanReplayGain (Context& ctx, const std::vector<std::string>& locations, bo
             }
             ctl.tracksChanged (changed);
             String m = "ReplayGain written to " + String (written) + (written == 1 ? " file." : " files.");
-            if (readOnly > 0) m << " " << readOnly << " inside archives were measured but can't keep tags.";
-            if (! job.errorsSoFar().isEmpty()) m << " Not: " << job.errorsSoFar().joinIntoString ("; ");
+            if (readOnly > 0) m << " " << readOnly << " measured but read-only.";
+            if (! job.errorsSoFar().isEmpty()) m << " Not written: " << job.errorsSoFar().joinIntoString ("; ");
             ctl.say (m, ! job.errorsSoFar().isEmpty());
         });
 }
@@ -265,7 +265,7 @@ void removeReplayGain (Context& ctx, const std::vector<std::string>& locations)
         if (had && tagio::write (l, tags, error)) { ++done; changed.push_back (l); }
     }
     ctx.c.tracksChanged (changed);
-    ctx.c.say ("ReplayGain tags taken out of " + String (done) + (done == 1 ? " file." : " files."));
+    ctx.c.say ("ReplayGain tags removed from " + String (done) + (done == 1 ? " file." : " files."));
 }
 
 //==============================================================================
@@ -316,7 +316,7 @@ public:
         g.fillAll (theme::ground);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawFittedText ("Add-ons are Lua scripts. Their menu items are in the Add-ons menu; Help > Writing Add-ons says how to make one.",
+        g.drawFittedText ("Lua scripts that add to the Add-ons menu. To write one, see Help > Writing Add-ons.",
                           getLocalBounds().reduced (12).removeFromTop (theme::px (34)), Justification::topLeft, 2);
     }
     void resized() override

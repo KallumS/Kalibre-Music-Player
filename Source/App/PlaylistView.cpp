@@ -275,7 +275,7 @@ void PlaylistView::filesDropped (const StringArray& files, int, int y)
     Array<File> fs;
     for (auto& f : files) fs.add (File (f));
     const int n = ctx.c.addFiles (ctx.c.playlists.active, fs, at);
-    ctx.c.say (n == 0 ? String ("Nothing there is music the player knows.") : String (n) + (n == 1 ? " track added." : " tracks added."));
+    ctx.c.say (n == 0 ? String ("No playable music found.") : String (n) + (n == 1 ? " track added." : " tracks added."));
     repaint();
 }
 
@@ -334,7 +334,7 @@ void PlaylistView::editColumn (int index)
         auto name = w->getTextEditorContents ("name").trim();
         auto pattern = w->getTextEditorContents ("pattern").trim();
         tf::Script check (pattern.toStdString());
-        if (! check.error().empty()) { ctx.c.say ("That pattern can't be read: " + u8 (check.error()), true); return; }
+        if (! check.error().empty()) { ctx.c.say ("Pattern can't be read: " + u8 (check.error()), true); return; }
         saveColumns();
         rebuildColumns();
         if (adding) columns.push_back ({ name, pattern, 120 });
