@@ -16,7 +16,7 @@ KalibreOS and KalibrePlayer".
   Midnight Yellow, under the rule of 7:1, since the start. Mended, with a test.
 - The Theme Manager wouldn't open again in the instant after it was closed.
 - GitHub's memory check stopped at a harmless read in JUCE's Ogg Vorbis code. That
-  one check no longer covers JUCE's own Vorbis and FLAC files (0031).
+  one check no longer covers JUCE's own sound-format files (0031).
 
 Kalibre 1.1.0's other work, instruments that come in with a DAWproject, is for
 a DAW and has no place here.

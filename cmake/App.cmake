@@ -179,9 +179,11 @@ target_link_libraries(KalibrePlayer PRIVATE
 if(KP_BUILD_TESTS)
     juce_add_console_app(KPAppTests PRODUCT_NAME "Kalibre Player App Tests")
     # The tests watched (0031) are for the player: JUCE's copies of the sound libraries are left as they come.
-    # (Vorbis reads one past a table at the top frequency, and multiplies it by nought.)
+    # (Vorbis reads one past a table at the top frequency, and multiplies it by nought. JUCE builds Vorbis inside
+    # juce_audio_formats.cpp, .mm on a Mac; the others are files of their own.)
     if(CMAKE_C_FLAGS MATCHES "sanitize=.*undefined")
-        file(GLOB _codecs "${juce_SOURCE_DIR}/modules/juce_audio_formats/*.c")
+        file(GLOB _codecs "${juce_SOURCE_DIR}/modules/juce_audio_formats/*.c" "${juce_SOURCE_DIR}/modules/juce_audio_formats/*.cpp"
+                          "${juce_SOURCE_DIR}/modules/juce_audio_formats/*.mm")
         set_source_files_properties(${_codecs} PROPERTIES COMPILE_OPTIONS "-fno-sanitize=undefined")
     endif()
     target_sources(KPAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestFormats.cpp Tests/App/TestPlayer.cpp
