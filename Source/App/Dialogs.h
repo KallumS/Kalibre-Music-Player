@@ -14,7 +14,14 @@ namespace kp::dialogs
 {
 
 // A window holding `content`, closed (and deleted) with its close button or Escape.
-void open (const juce::String& title, std::unique_ptr<juce::Component> content, int width, int height, bool resizable = true);
+void open (const juce::String& title, std::unique_ptr<juce::Component> content, int width, int height, bool resizable = true, int leastWidth = 360, int leastHeight = 240);
+// A window's content that has something to ask before it's closed (the Theme Creator's "Save theme?"):
+// `then` closes the window; not calling it leaves it open.
+struct AsksToClose
+{
+    virtual ~AsksToClose() = default;
+    virtual void closing (std::function<void()> then) = 0;
+};
 void closeAll();
 
 void tagEditor (Context&, const std::vector<std::string>& locations);
@@ -25,6 +32,7 @@ void convert (Context&, const std::vector<std::string>& locations);
 void rip (Context&, const AudioCdDisc&);
 void preferences (Context&, int tab = 0);
 void addons (Context&);
+void themeManager (Context&);   // ThemeManager.cpp (0033)
 void text (const juce::String& title, const juce::String& body);
 
 // ReplayGain scans, run as jobs; tags written when they're done.

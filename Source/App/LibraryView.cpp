@@ -120,14 +120,14 @@ struct LibraryView::Column : public Component, private ListBoxModel
     void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
     {
         if (row < 0 || row >= (int) values.size()) return;
-        if (selected) g.fillAll (theme::raised.brighter (0.15f));
+        if (selected) g.fillAll (theme::chosenRow());
         auto& v = values[(size_t) row];
         g.setFont (theme::font (theme::bodyPoints, row == 0));
         g.setColour (theme::text);
         const auto plural = field.contains ("%") ? String ("Values") : fieldTitle (field) + "s";
         const auto label = row == 0 ? "All (" + String (values.size() - 1) + " " + plural + ")" : u8 (v.value);
         g.drawText (label, 8, 0, w - 56, h, Justification::centredLeft, true);
-        g.setColour (theme::textSecondary);
+        g.setColour (selected ? theme::text : theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (String (v.count), w - 52, 0, 44, h, Justification::centredRight);
     }

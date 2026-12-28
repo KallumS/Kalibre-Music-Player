@@ -87,7 +87,7 @@ TransportBar::TransportBar (Context& x) : ctx (x), seek (x.c)
     for (auto* l : { &played, &left })
     {
         l->setFont (theme::font (theme::smallPoints));
-        l->setColour (Label::textColourId, theme::textSecondary);
+        l->setColour (Label::textColourId, theme::textOnRaised);
         addAndMakeVisible (l);
     }
     left.setJustificationType (Justification::centredRight);

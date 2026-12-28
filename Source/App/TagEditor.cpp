@@ -91,7 +91,7 @@ private:
     int getNumRows() override { return (int) rows.size(); }
     void paintRowBackground (Graphics& g, int row, int, int, bool selected) override
     {
-        if (selected) g.fillAll (theme::raised.brighter (0.15f));
+        if (selected) g.fillAll (theme::chosenRow());
         else if (row % 2) g.fillAll (theme::lane);
     }
     void paintCell (Graphics& g, int row, int col, int w, int h, bool) override

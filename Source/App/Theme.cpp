@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <set>
+
 namespace kp::theme
 {
 using namespace juce;
@@ -22,7 +24,8 @@ int paletteNow = 0;
 // A colour moved lighter or darker, its hue kept, until it reads at `ratio` on `bg`.
 Colour reach (Colour fg, Colour bg, double ratio)
 {
-    const bool up = luminance (fg) >= luminance (bg);
+    bool up = luminance (fg) >= luminance (bg);
+    if (contrast (up ? Colour (0xffffffffu) : Colour (0xff000000u), bg) < ratio) up = ! up;   // a mid grey: there's room one way only (0032)
     float h = fg.getHue(), s = fg.getSaturation(), l = fg.getLightness();
     for (int i = 0; i < 200 && contrast (fg, bg) < ratio; ++i)
     {
@@ -38,8 +41,29 @@ struct Spec
     float hue, saturation;          // the greys' lean, and how strongly
     Colour accent, warnText;
     bool light = false;
-    float depth = 1.0f;             // how dark the darkest greys are (lower: darker)
+    float depth = 1.0f;             // how light a dark theme's grounds are (lower: darker)
+    Colour control {};              // its buttons
 };
+
+// Every word moved until it reads, and what's pointed at or held, from the accent.
+Palette readable (Palette p)
+{
+    p.accentHover = p.accent.interpolatedWith (Colour (0xffffffffu), 0.15f);   // toward white
+    p.accentHeld = p.accent.darker (0.25f);
+    // Every word 7:1 on what it sits on; things to see and grab 3:1 (0023's rule, every theme).
+    for (auto bg : { p.ground, p.sunken, p.roll, p.raised, p.lane }) p.text = reach (p.text, bg, 7.2);
+    for (auto bg : { p.ground, p.sunken, p.lane, p.roll }) p.textSecondary = reach (p.textSecondary, bg, 7.1);
+    p.textOnRaised = reach (p.textOnRaised, p.raised, 7.1);
+    p.warnText = reach (p.warnText, p.ground, 7.1);
+    for (auto bg : { p.control, p.accent, p.accentHover, p.armAudio, p.armMidi }) p.ink = reach (p.ink, bg, 7.1);
+    // Still short (a dark accent): the fill moves, not the ink.
+    for (auto* fill : { &p.control, &p.accent, &p.accentHover, &p.armAudio, &p.armMidi }) *fill = reach (*fill, p.ink, 7.1);
+    p.controlHeld = reach (p.controlHeld, p.ink, 4.6);
+    p.edge = reach (p.edge, p.ground, 3.2);
+    p.scrollGrab = reach (p.scrollGrab, p.sunken, 3.2);
+    p.focusRing = p.playhead;
+    return p;
+}
 
 Palette build (const Spec& t)
 {
@@ -55,7 +79,6 @@ Palette build (const Spec& t)
         p.sunken = grey (0.115f * d, 1.0f); p.lane = grey (0.135f * d, 1.0f);       p.frameHover = grey (0.15f * d, 1.0f);
         p.ground = grey (0.16f * d, 1.0f);  p.raised = grey (0.195f * d, 0.9f);     p.rule = grey (0.26f * d, 0.8f);
         p.scrollGrab = grey (0.47f, 0.5f);  p.edge = grey (0.58f, 0.4f);
-        p.controlHeld = grey (0.60f, 0.25f); p.control = grey (0.70f, 0.25f);       p.controlHover = grey (0.78f, 0.25f);
         p.ink = grey (0.09f, 0.5f);
         p.textSecondary = grey (0.73f, 0.2f); p.textOnRaised = grey (0.78f, 0.2f);  p.text = grey (0.88f, 0.2f);
         p.playhead = grey (0.955f, 0.2f);
@@ -73,7 +96,6 @@ Palette build (const Spec& t)
         p.sunken = grey (0.945f, 1.0f); p.lane = grey (0.925f, 1.0f);    p.frameHover = grey (0.915f, 1.0f);
         p.ground = grey (0.96f, 1.0f); p.raised = grey (0.995f, 0.5f);   p.rule = grey (0.80f, 0.8f);
         p.scrollGrab = grey (0.55f, 0.5f); p.edge = grey (0.50f, 0.4f);
-        p.controlHeld = grey (0.72f, 0.4f); p.control = grey (0.82f, 0.4f); p.controlHover = grey (0.88f, 0.4f);
         p.ink = grey (0.10f, 0.5f);
         p.textSecondary = grey (0.32f, 0.3f); p.textOnRaised = grey (0.32f, 0.3f); p.text = grey (0.12f, 0.3f);
         p.playhead = grey (0.18f, 0.3f);
@@ -85,23 +107,50 @@ Palette build (const Spec& t)
         p.armAudio = Colour (0xffFF8577);
         p.armMidi = Colour (0xff7DB4E6);
     }
+    p.control = t.control;
+    p.controlHover = p.control.interpolatedWith (Colour (0xffffffffu), 0.35f);
+    p.controlHeld = p.control.interpolatedWith (Colour (0xff000000u), 0.15f);
     p.accent = t.accent;
-    p.accentHover = t.accent.interpolatedWith (Colours::white, 0.15f);
-    p.accentHeld = t.accent.darker (0.25f);
     p.warnText = t.warnText;
-    // Every word 7:1 on what it sits on; things to see and grab 3:1 (0023's rule, every theme).
-    for (auto bg : { p.ground, p.sunken, p.roll, p.raised, p.lane }) p.text = reach (p.text, bg, 7.2);
-    for (auto bg : { p.ground, p.sunken, p.lane }) p.textSecondary = reach (p.textSecondary, bg, 7.1);
-    p.textOnRaised = reach (p.textOnRaised, p.raised, 7.1);
-    p.warnText = reach (p.warnText, p.ground, 7.1);
-    for (auto bg : { p.control, p.accent, p.accentHover, p.armAudio, p.armMidi }) p.ink = reach (p.ink, bg, 7.1);
-    // Still short (a dark accent): the fill moves, not the ink.
-    for (auto* fill : { &p.control, &p.accent, &p.accentHover, &p.armAudio, &p.armMidi }) *fill = reach (*fill, p.ink, 7.1);
-    p.controlHeld = reach (p.controlHeld, p.ink, 4.6);
-    p.edge = reach (p.edge, p.ground, 3.2);
-    p.scrollGrab = reach (p.scrollGrab, p.sunken, 3.2);
-    p.focusRing = p.playhead;
-    return p;
+    return readable (p);
+}
+
+// A theme whose greys are chosen one by one, not made from a hue (0032).
+struct Drawn
+{
+    const char* name;
+    bool light;
+    uint32 roll, sunken, lane, ground, raised, rule, edge, control, textSecondary, text, playhead, accent, warnText;
+};
+
+Palette build (const Drawn& d)
+{
+    const auto c = [] (uint32 rgb) { return Colour (0xff000000u | rgb); };
+    const Colour white (0xffffffffu), black (0xff000000u);
+    Palette p {};
+    p.name = d.name;
+    p.light = d.light;
+    p.roll = c (d.roll); p.sunken = c (d.sunken); p.lane = c (d.lane); p.ground = c (d.ground); p.raised = c (d.raised);
+    p.rule = c (d.rule); p.edge = c (d.edge); p.scrollGrab = p.edge;
+    p.frameHover = p.lane.interpolatedWith (p.ground, 0.5f);
+    p.rowWhite = d.light ? p.roll : p.roll.interpolatedWith (p.sunken, 0.8f);
+    p.rowBlack = d.light ? p.roll.interpolatedWith (p.rule, 0.18f) : p.roll.interpolatedWith (p.sunken, 0.2f);
+    p.control = c (d.control);
+    p.controlHover = p.control.interpolatedWith (white, 0.35f);
+    p.controlHeld = p.control.interpolatedWith (black, 0.15f);
+    p.accent = c (d.accent);
+    p.rowInScale = p.rowWhite.interpolatedWith (p.accent, d.light ? 0.13f : 0.10f);
+    p.rowRoot = p.rowWhite.interpolatedWith (p.accent, d.light ? 0.24f : 0.17f);
+    p.ink = p.ground.interpolatedWith (black, d.light ? 0.9f : 0.75f);
+    p.text = c (d.text); p.textSecondary = p.textOnRaised = c (d.textSecondary);
+    p.playhead = c (d.playhead);
+    p.warn = Colour (0xffD2483F);
+    p.meterGreen = d.light ? Colour (0xff2E9E52) : Colour (0xff7FD29A);
+    p.meterAmber = d.light ? Colour (0xffC98A10) : Colour (0xffF2C46D);
+    p.armAudio = Colour (0xffFF8577);
+    p.armMidi = Colour (0xff7DB4E6);
+    p.warnText = c (d.warnText);
+    return readable (p);
 }
 
 // The first, as Kalibre has always looked: these very values.
@@ -114,30 +163,141 @@ Palette house()
 }
 } // namespace
 
-const std::vector<Palette>& palettes()
+namespace
 {
-    static const std::vector<Palette> all = []
+std::vector<Palette>& everyPalette()
+{
+    static std::vector<Palette> all = []
     {
         std::vector<Palette> v { house() };
         const Spec specs[] {
-            { "Violet Lime",   0.77f, 0.32f, Colour (0xff9BFF5A), Colour (0xffFFB08F) },
-            { "Crimson Night", 0.99f, 0.40f, Colour (0xffFF7E6E), Colour (0xffFFD27A) },
-            { "Obsidian",      0.70f, 0.08f, Colour (0xffC9B6FF), Colour (0xffFF9E96), false, 0.45f },
-            { "Porcelain",     0.60f, 0.10f, Colour (0xff7CC6FF), Colour (0xffA3261C), true },
-            { "Cobalt Flare",  0.62f, 0.42f, Colour (0xffFF8A70), Colour (0xffFFD86E) },
-            { "Emerald Glow",  0.38f, 0.32f, Colour (0xff6CFF8E), Colour (0xffFFA796) },
-            { "Ember Gold",    0.03f, 0.34f, Colour (0xffFFCB45), Colour (0xffFF9E96) },
-            { "Frostbite",     0.55f, 0.34f, Colour (0xff8FF3FF), Colour (0xffFFA99E) },
-            { "Copper Tide",   0.47f, 0.38f, Colour (0xffFFA04D), Colour (0xffFFA9C9) },
-            { "Plum Gold",     0.86f, 0.24f, Colour (0xffFFD166), Colour (0xffFFA99E) },
+            { "Violet Lime",   0.760f, 0.46f, Colour (0xff9BFF5A), Colour (0xffFFB08F), false, 1.00f, Colour (0xffC9B0E8) },
+            { "Crimson Night", 0.985f, 0.54f, Colour (0xffFF7E6E), Colour (0xffFFD27A), false, 1.00f, Colour (0xffE8B4B4) },
+            { "Obsidian",      0.710f, 0.20f, Colour (0xffC9B6FF), Colour (0xffFF9E96), false, 0.40f, Colour (0xffA9A6BC) },
+            { "Porcelain",     0.750f, 0.50f, Colour (0xffFF8FCB), Colour (0xff9C1F16), true, 1.00f, Colour (0xffD9C8F2) },
+            { "Cobalt Flare",  0.625f, 0.62f, Colour (0xffFF8A70), Colour (0xffFFD86E), false, 1.15f, Colour (0xffA9BFF5) },
+            { "Emerald Glow",  0.370f, 0.46f, Colour (0xff6CFF8E), Colour (0xffFFA796), false, 1.00f, Colour (0xffD8D9A4) },
+            { "Ember Gold",    0.065f, 0.55f, Colour (0xffFFCB45), Colour (0xffFF9E96), false, 1.00f, Colour (0xffE3BE96) },
+            { "Frostbite",     0.525f, 0.66f, Colour (0xff8FF3FF), Colour (0xffFFA99E), false, 0.85f, Colour (0xffD3E4EA) },
+            { "Copper Tide",   0.455f, 0.56f, Colour (0xffFFA04D), Colour (0xffFFA9C9), false, 1.00f, Colour (0xff8FD0BC) },
+            { "Plum Gold",     0.890f, 0.46f, Colour (0xffFFD166), Colour (0xffFFA99E), false, 1.15f, Colour (0xffF0B0D4) },
+        };
+        const Drawn drawn[] {
+            //                             roll      sunken    lane      ground    raised    rule      edge      control   secondary text      playhead  accent    warning
+            { "Pebble Lemon",       true,  0xD4CDB6, 0xD0C8AF, 0xCCC3A7, 0xC7BEA0, 0xDFDAC9, 0xA39462, 0x685E3D, 0xF0ECDD, 0x2E2A1E, 0x0D0C0A, 0x201E18, 0xFFE100, 0x8C1010 },
+            { "Graphite Tangerine", false, 0x1E1C1A, 0x242220, 0x292624, 0x332F2C, 0x3E3A36, 0x4F4944, 0x9D958E, 0xC9C4BE, 0xC9C5C2, 0xE9E8E7, 0xF5F5F5, 0xFF7A00, 0xFFA9C9 },
+            { "Gunmetal Blue",      false, 0x292C47, 0x2F3353, 0x35395C, 0x3D426B, 0x494F80, 0x5C63A0, 0x959AC2, 0xBFC6F0, 0xCACCDD, 0xE9EAEE, 0xF6F6F8, 0x78A0FF, 0xFFC08F },
+            { "Slate Mint",         false, 0x273831, 0x2A3D36, 0x2F443D, 0x344B43, 0x3F5B50, 0x507467, 0x7EA597, 0xBFD9CC, 0xC7D5D0, 0xEAEDEC, 0xF6F8F7, 0xB4F5A8, 0xFFB8A6 },
+            { "Ink Azure",          false, 0x070F1B, 0x091323, 0x0A1526, 0x0B192D, 0x0F213C, 0x163159, 0x5B8CD6, 0x8FB8EE, 0xA6BDE0, 0xDBE2EC, 0xF1F4F8, 0x3DB8FF, 0xFFA796 },
+            { "Chalk Apricot",      true,  0xFBF3EE, 0xF8E9E1, 0xF6E2D7, 0xF3DBCD, 0xFCF7F4, 0xE6B294, 0xC1632D, 0xF2C6A8, 0x5D361F, 0x231913, 0x38271D, 0xFF9F5C, 0x8F1030 },
+            { "Concrete Green",     true,  0xBACEB7, 0xB3C9B0, 0xADC5AA, 0xA8C1A4, 0xC6D6C3, 0x6E9868, 0x435D3F, 0xDDE8DA, 0x1D261C, 0x090B09, 0x151915, 0x74F000, 0x7A0C0C },
+            { "Steel Turquoise",    false, 0x193043, 0x1C374C, 0x203E56, 0x22425C, 0x295070, 0x35668F, 0x71A2CA, 0x9CC6E8, 0xBED1E1, 0xE7ECF0, 0xF5F7F9, 0x3FDCC8, 0xFFB08F },
+            { "Linen Meadow",       true,  0xFAF9F2, 0xF5F3E9, 0xF1EEE1, 0xECE9D8, 0xDCE4F9, 0xB9B59F, 0x5F7FB0, 0xB7CBF5, 0x2C3C62, 0x14161C, 0x0A3FB8, 0x78DC4A, 0xA3261C },
+            { "Silver Lagoon",      true,  0xF5F8FC, 0xE1EBF5, 0xD5E3F1, 0xC4D8EB, 0xE9F0F8, 0x84ADD6, 0x3B76B1, 0xA9C9EE, 0x22384F, 0x10151A, 0x232F3B, 0x58A8F8, 0x9A1C1C },
         };
         for (auto& s : specs) v.push_back (build (s));
+        for (auto& d : drawn) v.push_back (build (d));   // at the end, as the theme chosen is kept by its place (0032)
+        v.reserve (v.size() + (size_t) mostOwn);   // what's there stays where it is as the user's own come and go
         return v;
     }();
     return all;
 }
+std::vector<Making> ownNow;
+const char* keptName (const String& n)   // a palette's name, for as long as the player runs
+{
+    static std::set<std::string> all;
+    return all.insert (n.toStdString()).first->c_str();
+}
+} // namespace
+
+const std::vector<Palette>& palettes() { return everyPalette(); }
+int builtIn()
+{
+    static const int n = (int) everyPalette().size();
+    return n;
+}
+
+const Making::Said& Making::said (int role)
+{
+    static const Said all[] {
+        { "window",     "Window",          "Behind the menus, the tabs and the settings." },
+        { "editors",    "Lists",           "Behind the playlist, the library and the visualisers." },
+        { "menus",      "Bars and Menus",  "Behind the transport, the message line, menus and tips." },
+        { "lines",      "Lines",           "The lines between panels, and a chosen row." },
+        { "buttons",    "Buttons",         "A button that's off." },
+        { "highlight",  "Highlight",       "Whatever is on, and the track that's playing." },
+        { "text",       "Text",            "Titles, names and other main words." },
+        { "quietText",  "Second Text",     "Labels, counts and other small words." },
+        { "warnings",   "Warning Text",    "Words that warn." },
+        { "playhead",   "Position",        "The line that shows where the track is." },
+        { "recording",  "Clipping",        "A meter that clips." },
+        { "armAudio",   "Audio Armed",     "In Kalibre: a track ready to record audio." },
+        { "armMidi",    "Right Channel",   "The oscilloscope's second line. In Kalibre: a track ready to record MIDI." },
+        { "meter",      "Meters",          "A meter at a safe level, and the visualisers." },
+        { "loud",       "Loud Meters",     "A meter close to its top." },
+    };
+    static_assert (std::size (all) == (size_t) count);
+    return all[(size_t) jlimit (0, (int) count - 1, role)];
+}
+
+Palette made (const Making& m)
+{
+    const auto of = [&m] (Making::Role r) { return m.colours[(size_t) r].withAlpha (1.0f); };
+    const auto rgb = [] (Colour c) { return (uint32) (c.getARGB() & 0xffffffu); };
+    const Colour white (0xffffffffu), black (0xff000000u);
+    // Dark words or light ones, whichever read better on the window; and every ground then far enough from them.
+    const bool light = contrast (black, of (Making::window)) >= contrast (white, of (Making::window));
+    const auto behind = [&] (Colour c)
+    {
+        const Colour words = light ? black : white, far = light ? white : black;
+        for (int i = 0; i < 100 && contrast (words, c) < 8.0; ++i) c = c.interpolatedWith (far, 0.04f);
+        return c;
+    };
+    const Colour ground = behind (of (Making::window)), roll = behind (of (Making::editors));
+    const Drawn d { keptName (m.name), light, rgb (roll), rgb (behind (roll.interpolatedWith (ground, 0.35f))), rgb (behind (roll.interpolatedWith (ground, 0.6f))),
+                    rgb (ground), rgb (behind (of (Making::menus))), rgb (of (Making::lines)), rgb (ground.interpolatedWith (of (Making::words), 0.5f)), rgb (of (Making::buttons)),
+                    rgb (of (Making::quietWords)), rgb (of (Making::words)), rgb (of (Making::line)), rgb (of (Making::highlight)), rgb (of (Making::warnings)) };
+    Palette p = build (d);
+    p.playhead = p.focusRing = reach (reach (p.playhead, p.roll, 4.6), p.ground, 4.6);
+    p.warn = of (Making::recording);
+    p.armAudio = of (Making::armAudio); p.armMidi = of (Making::armMidi);
+    p.meterGreen = of (Making::meter); p.meterAmber = of (Making::loud);
+    p = readable (p);
+    p.focusRing = p.playhead;
+    // A chosen row is filled with the lines' colour, and has words on it.
+    for (int i = 0; i < 100 && contrast (p.text, p.rule) < 7.1; ++i) p.rule = p.rule.interpolatedWith (light ? white : black, 0.04f);
+    return p;
+}
+
+Making makingOf (const Palette& p)
+{
+    Making m;
+    m.name = p.name;
+    m.colours = { p.ground, p.roll, p.raised, p.rule, p.control, p.accent, p.text, p.textSecondary, p.warnText, p.playhead, p.warn, p.armAudio, p.armMidi, p.meterGreen, p.meterAmber };
+    return m;
+}
+
+const std::vector<Making>& ownThemes() { return ownNow; }
+void setOwnThemes (std::vector<Making> all)
+{
+    const int kalibres = builtIn();
+    if ((int) all.size() > mostOwn) all.resize ((size_t) mostOwn);
+    ownNow = std::move (all);
+    auto& v = everyPalette();
+    v.resize ((size_t) kalibres);
+    for (auto& m : ownNow) v.push_back (made (m));
+    if (paletteNow >= (int) v.size()) paletteNow = 0;
+}
 
 int currentPalette() { return paletteNow; }
+
+int paletteKept (const String& name, int place)
+{
+    const auto& all = palettes();
+    for (size_t i = 0; i < all.size(); ++i) if (name == all[i].name) return (int) i;
+    // Places 11 to 14 were four themes since taken out: not the ones there now.
+    return name.isEmpty() && place > 0 && place < 11 ? place : 0;
+}
 
 Colour fade (Colour c, float depth)
 {
@@ -148,6 +308,8 @@ Colour veil()
 {
     return palettes()[(size_t) paletteNow].light ? textSecondary.withAlpha (0.22f) : ink.withAlpha (0.45f);
 }
+
+Colour warnOnRaised() { return reach (warnText, raised, 7.1); }
 
 Colour underWords (Colour c, float depth, Colour words)
 {

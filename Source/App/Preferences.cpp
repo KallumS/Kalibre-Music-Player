@@ -84,7 +84,7 @@ private:
     int getNumRows() override { return (int) ctx.c.library.folders.size(); }
     void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
     {
-        if (selected) g.fillAll (theme::raised);
+        if (selected) g.fillAll (theme::chosenRow());
         g.setColour (theme::text);
         g.setFont (theme::font());
         if (row < 0 || row >= getNumRows()) return;
@@ -286,7 +286,7 @@ private:
     {
         if (row < 0 || row >= getNumRows()) return;
         auto& s = ctx.c.plugins.slots[(size_t) row];
-        if (selected) g.fillAll (theme::raised);
+        if (selected) g.fillAll (theme::chosenRow());
         g.setColour (s.bypassed ? theme::textSecondary : theme::text);
         g.setFont (theme::font());
         g.drawText (String (row + 1) + ".  " + s.description.name + "  (" + s.description.manufacturerName + ")" + (s.bypassed ? "  bypassed" : ""),
@@ -301,14 +301,7 @@ class AppearancePage : public Component
 public:
     explicit AppearancePage (Context& x) : ctx (x)
     {
-        int id = 1;
-        for (auto& p : theme::palettes()) themes.addItem (p.name, id++);
-        themes.setSelectedId (theme::currentPalette() + 1, dontSendNotification);
-        themes.onChange = [this]
-        {
-            theme::usePalette (themes.getSelectedId() - 1);
-            ctx.c.settings.set ("theme", themes.getSelectedId() - 1);
-        };
+        themes.onClick = [this] { dialogs::themeManager (ctx); };
         for (int s : theme::textSizes()) sizes.addItem (String (s) + "%", s);
         sizes.setSelectedId (roundToInt (theme::scale() * 100), dontSendNotification);
         sizes.onChange = [this]
@@ -329,7 +322,10 @@ public:
         g.fillAll (theme::ground);
         auto r = getLocalBounds().reduced (12);
         heading (g, r.removeFromTop (theme::px (22)), "Theme");
-        r.removeFromTop (theme::px (40));
+        g.setColour (theme::text);
+        g.setFont (theme::font());
+        g.drawText (String::fromUTF8 (theme::palettes()[(size_t) theme::currentPalette()].name),
+                    r.removeFromTop (theme::px (40)).withTrimmedLeft (themes.getRight()).withHeight (theme::px (32)), Justification::centredLeft, true);
         heading (g, r.removeFromTop (theme::px (22)), "Text size");
         r.removeFromTop (theme::px (40));
         heading (g, r.removeFromTop (theme::px (22)), "Updates");
@@ -343,7 +339,7 @@ public:
     {
         auto r = getLocalBounds().reduced (12);
         r.removeFromTop (theme::px (24));
-        themes.setBounds (r.removeFromTop (theme::px (30)).removeFromLeft (theme::px (240)));
+        themes.setBounds (r.removeFromTop (theme::px (30)).removeFromLeft (themes.idealWidth()));
         r.removeFromTop (theme::px (34));
         sizes.setBounds (r.removeFromTop (theme::px (30)).removeFromLeft (theme::px (120)));
         r.removeFromTop (theme::px (32));
@@ -352,7 +348,8 @@ public:
 
 private:
     Context& ctx;
-    ComboBox themes, sizes;
+    theme::HouseButton themes { String::fromUTF8 ("Theme Manager\xe2\x80\xa6"), "Every theme, and making one of your own." };
+    ComboBox sizes;
     ToggleButton newer { "Check for a new version at start" };
 };
 

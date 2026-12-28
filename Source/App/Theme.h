@@ -13,7 +13,7 @@
     Text is at least 7:1 on what it sits on. Red is for marking (the record
     button, clipping) and never for words, which take warnText.
 
-    Themes (View > Themes, decision 0132): the colours below are the first
+    Themes (View > Theme Manager, decisions 0032 and 0033): the colours below are the first
     theme's; choosing another sets every one of them, the window's look with
     them, and everything is drawn again. Each theme keeps the same roles and
     the same contrast (every word 7:1); its greys lean towards its own hue.
@@ -23,6 +23,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <vector>
 
 #include "Platform.h"
@@ -106,8 +107,32 @@ struct Palette
            rowWhite, rowBlack, rowInScale, rowRoot;
     bool light = false;   // dark words on a light ground
 };
+// The player's own, then those the user made (0033), in their places from builtIn() on.
 const std::vector<Palette>& palettes();
+int builtIn();
 int currentPalette();
+
+// A theme of the user's own, as it's made (0033, Kalibre's 0244): the colours chosen, kept as chosen.
+// What's drawn is made (Making): the same, moved where words couldn't be read. The parts, and their
+// names in the file, are Kalibre's, so a theme made in either is a theme in both.
+struct Making
+{
+    enum Role { window, editors, menus, lines, buttons, highlight, words, quietWords, warnings, line, recording, armAudio, armMidi, meter, loud, count };
+    struct Said { const char* key; const char* name; const char* tip; };
+    static const Said& said (int role);
+    static bool shown (int role) { return role != armAudio; }   // the player draws nothing in that one: kept, not asked about
+    juce::String name;
+    std::array<Colour, (size_t) count> colours {};
+    bool operator== (const Making& o) const { return name == o.name && colours == o.colours; }
+    bool operator!= (const Making& o) const { return ! (*this == o); }
+};
+Palette made (const Making&);
+Making makingOf (const Palette&);              // to begin one from another
+const std::vector<Making>& ownThemes();
+void setOwnThemes (std::vector<Making>);       // up to mostOwn; the one in use is then to be used again
+inline constexpr int mostOwn = 200;
+// The one the settings keep: by its name, or, from before names were kept (0032), its place among the first eleven.
+int paletteKept (const juce::String& name, int place);
 // Sets every colour, the window's look, and draws everything again. Not kept: the window keeps it.
 void usePalette (int index);
 // A track or section colour as a fill that `text` reads on at 7:1: `depth` of its brightness in dark
@@ -117,6 +142,9 @@ Colour underWords (Colour, float depth = 0.5f, Colour words = text);
 Colour veil();
 // A colour faded by `depth` (1: itself): toward black in dark themes, toward the ground in light ones.
 Colour fade (Colour, float depth);
+// Behind a chosen row of a list: the lines' colour, moved until a row's words read on it.
+Colour warnOnRaised();   // warning words on the message line, which is lighter than the windows
+inline Colour chosenRow() { return underWords (rule, 1.0f); }
 
 // Track colours offered (all R < G < B except the warm ones, which are content).
 inline const juce::Array<Colour>& trackColours()

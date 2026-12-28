@@ -5,6 +5,20 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.5.0 (28 December 2026)
+
+Kalibre 1.1.0's themes, brought over.
+
+- Twenty-one themes in place of twelve, the same as Kalibre's; the earlier ones
+  are more unlike each other than they were (0032).
+- View > Theme Manager… shows each as a small picture. It takes the place of
+  View > Theme (0033).
+- The Theme Creator makes a theme of your own, from colours you pick. Its file
+  works in Kalibre too, and Kalibre's works here (0033).
+- What's chosen in a list, and what's playing, can be read in every theme.
+- Fixed: the transport's times, and warnings in the message line, were a little
+  hard to read in some themes.
+
 ## 0.4.0 (27 December 2026)
 
 What Kalibre 1.0.0 learned, brought over.

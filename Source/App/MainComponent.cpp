@@ -60,11 +60,11 @@ void MessageLine::paint (Graphics& g)
     g.setFont (theme::font (theme::smallPoints));
     if (work.isNotEmpty())
     {
-        g.setColour (theme::textSecondary);
+        g.setColour (theme::textOnRaised);
         const int w = jmin (r.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), work) + 12);
         g.drawText (work, r.removeFromRight (w), Justification::centredRight, true);
     }
-    g.setColour (c.messageImportant ? theme::warnText : theme::text);
+    g.setColour (c.messageImportant ? theme::warnOnRaised() : theme::text);
     g.setFont (theme::font (theme::bodyPoints));
     g.drawText (showsRelease() ? "Kalibre Player " + u8 (c.newRelease->version) + " is available." : c.messageText, r, Justification::centredLeft, true);
 }
@@ -84,7 +84,7 @@ void MessageLine::mouseDown (const MouseEvent&)    // dismissed with a click
 }
 
 //==============================================================================
-MainComponent::MainComponent (Controller& x) : ctx { x, commands }, c (x), messageLine (x), view (ctx), mini (ctx)
+MainComponent::MainComponent (Controller& x) : ctx { x, commands, {} }, c (x), messageLine (x), view (ctx), mini (ctx)
 {
     ui::setHost (this);
     commands.registerAllCommandsForTarget (this);
@@ -104,6 +104,7 @@ MainComponent::MainComponent (Controller& x) : ctx { x, commands }, c (x), messa
     auto saved = layout::fromJson (c.settings.get ("layout").toStdString());
     view.setLayout (saved ? *saved : layout::presets().front().root);
     view.onChanged = [this] { saveLayout(); };
+    ctx.themeChanged = [this] { view.setLayout (view.current()); };
     c.addListener (this);
     setSize (1280, 800);
 }
@@ -111,6 +112,7 @@ MainComponent::MainComponent (Controller& x) : ctx { x, commands }, c (x), messa
 MainComponent::~MainComponent()
 {
     c.removeListener (this);
+    ctx.themeChanged = nullptr;
     dialogs::closeAll();
     ui::setHost (nullptr);
    #if JUCE_MAC
@@ -308,15 +310,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                 presets.addItem (u8 (p.name), [this, root] { view.setLayout (root); saveLayout(); });
             }
             m.addSubMenu ("Layout", presets);
-            PopupMenu themes;
-            for (int k = 0; k < (int) theme::palettes().size(); ++k)
-                themes.addItem (theme::palettes()[(size_t) k].name, true, k == theme::currentPalette(), [this, k]
-                {
-                    theme::usePalette (k);
-                    c.settings.set ("theme", k);
-                    view.setLayout (view.current());
-                });
-            m.addSubMenu ("Theme", themes);
+            m.addCommandItem (cm, cmd::themeManager);
             m.addCommandItem (cm, cmd::textBigger);
             m.addCommandItem (cm, cmd::textSmaller);
             m.addSeparator();
@@ -564,6 +558,7 @@ bool MainComponent::perform (const InvocationInfo& info)
         }
         case cmd::keyboardShortcuts: dialogs::preferences (ctx, 3); return true;
         case cmd::addonManager: dialogs::addons (ctx); return true;
+        case cmd::themeManager: dialogs::themeManager (ctx); return true;
         case cmd::addonConsole:
         {
             if (view.find ("add-on console") == nullptr)

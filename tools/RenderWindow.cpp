@@ -5,6 +5,7 @@
 #include "Dialogs.h"
 #include "MainComponent.h"
 #include "TagIO.h"
+#include "ThemeManager.h"
 
 using namespace kp;
 
@@ -12,7 +13,7 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     const juce::File out (juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "renders"));
-    out.createDirectory();
+    out.getChildFile ("Every Theme").createDirectory();
     theme::LookAndFeel look;
     juce::LookAndFeel::setDefaultLookAndFeel (&look);
 
@@ -82,6 +83,12 @@ int main (int argc, char** argv)
     theme::usePalette (4);
     main.layoutView().setLayout (layout::presets()[2].root);
     snap ("Theme Porcelain");
+    for (int k = 0; k < theme::builtIn(); ++k)
+    {
+        theme::usePalette (k);
+        main.layoutView().setLayout (layout::presets()[2].root);
+        snap (juce::String ("Every Theme/") + theme::palettes()[(size_t) k].name);
+    }
     theme::usePalette (0);
 
     // A newer version said (0029), and a drive that's away (0024).
@@ -123,6 +130,17 @@ int main (int argc, char** argv)
     snapWindow ("Rename Files", [&] { dialogs::fileOperation (main.ctx, some, dialogs::FileOp::move); });
     snapWindow ("Preferences", [&] { dialogs::preferences (main.ctx, 1); });
     snapWindow ("Preferences Library", [&] { dialogs::preferences (main.ctx, 0); });
+    snapWindow ("Theme Manager", [&] { dialogs::themeManager (main.ctx); });
+    theme::usePalette (14);   // Slate Mint
+    snapWindow ("Theme Creator", [&]
+    {
+        dialogs::themeManager (main.ctx);
+        auto& desktop = juce::Desktop::getInstance();
+        for (int k = desktop.getNumComponents(); --k >= 0;)
+            if (auto* w = dynamic_cast<juce::DocumentWindow*> (desktop.getComponent (k)))
+                if (auto* v = dynamic_cast<ThemeManagerView*> (w->getContentComponent())) { v->newTheme(); v->choose (theme::Making::highlight); }
+    });
+    theme::usePalette (0);
     snapWindow ("Preferences Appearance", [&] { dialogs::preferences (main.ctx, 4); });
     snapWindow ("Add-ons", [&]
     {

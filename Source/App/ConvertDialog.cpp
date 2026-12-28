@@ -307,7 +307,7 @@ private:
     }
 
     int getNumRows() override { return (int) disc.tracks.size(); }
-    void paintRowBackground (Graphics& g, int row, int, int, bool selected) override { if (selected) g.fillAll (theme::raised); else if (row % 2) g.fillAll (theme::lane); }
+    void paintRowBackground (Graphics& g, int row, int, int, bool selected) override { if (selected) g.fillAll (theme::chosenRow()); else if (row % 2) g.fillAll (theme::lane); }
     void paintCell (Graphics& g, int row, int col, int w, int h, bool) override
     {
         String text;

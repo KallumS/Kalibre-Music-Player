@@ -18,6 +18,7 @@ struct Window : public DocumentWindow
 {
     Window (const String& title) : DocumentWindow (title, theme::ground, DocumentWindow::closeButton) {}
     void closeButtonPressed() override;
+    void shut();
     bool keyPressed (const KeyPress& k) override
     {
         if (k == KeyPress::escapeKey) { closeButtonPressed(); return true; }
@@ -29,20 +30,32 @@ OwnedArray<Window>& windows() { static OwnedArray<Window> w; return w; }
 
 void Window::closeButtonPressed()
 {
+    if (auto* asks = dynamic_cast<AsksToClose*> (getContentComponent()))
+        asks->closing ([safe = SafePointer<Window> (this)] { if (safe != nullptr) safe->shut(); });
+    else shut();
+}
+
+void Window::shut()
+{
     // Deleted after this call returns: a button inside it may be what called.
     setVisible (false);
     MessageManager::callAsync ([this] { windows().removeObject (this); });
 }
 } // namespace
 
-void open (const String& title, std::unique_ptr<Component> content, int width, int height, bool resizable)
+void open (const String& title, std::unique_ptr<Component> content, int width, int height, bool resizable, int leastWidth, int leastHeight)
 {
+    // Larger text makes larger windows, but never larger than the screen.
+    auto screen = Rectangle<int> (1280, 760);
+    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) screen = d->userArea.reduced (0, 20);
+    const auto across = [&screen] (int points) { return jmin (theme::px (points), screen.getWidth()); };
+    const auto down = [&screen] (int points) { return jmin (theme::px (points), screen.getHeight()); };
     auto* w = new Window (title);
     w->setUsingNativeTitleBar (true);
-    content->setSize (theme::px (width), theme::px (height));
+    content->setSize (across (width), down (height));
     w->setContentOwned (content.release(), true);
     w->setResizable (resizable, false);
-    if (resizable) w->setResizeLimits (theme::px (360), theme::px (240), 4000, 4000);
+    if (resizable) w->setResizeLimits (across (leastWidth), down (leastHeight), 4000, 4000);
     w->centreWithSize (w->getWidth(), w->getHeight());
     w->setVisible (true);
     w->toFront (true);
@@ -342,7 +355,7 @@ private:
         auto& all = ctx.c.addons->addons();
         if (row < 0 || row >= (int) all.size()) return;
         auto& a = all[(size_t) row];
-        if (selected) g.fillAll (theme::raised);
+        if (selected) g.fillAll (theme::chosenRow());
         g.setColour (a.enabled ? theme::text : theme::textSecondary);
         g.setFont (theme::font (theme::bodyPoints, true));
         String head = u8 (a.name);

@@ -352,7 +352,22 @@ Oscilloscope, Goniometer, Spectrum, Peak Meter, Loudness, Add-on Console.
 
 ![The Album Art layout](guide/album-art.png)
 
-**View > Theme** has Kalibre's twelve themes; **Command-=** and **Command--**
+**View > Theme Manager…** has Kalibre's twenty-one themes, each as a small
+picture. Click one to use it.
+
+![The Theme Manager](guide/theme-manager.png)
+
+**To make your own**, choose the theme that's nearest, then **New Theme…**.
+Choose a part (Window, Buttons, Highlight…), then pick its colour, or type its
+code. The player shows it as you go. **Save** keeps it, under Your Themes, where
+**Edit…** and **Delete…** work on it too. Words always stay readable: a shade
+that would hide them is moved a little.
+
+![The Theme Creator](guide/theme-creator.png)
+
+Each theme you make is a file, and the same file works in Kalibre.
+
+**Command-=** and **Command--**
 make the text bigger and smaller (also in Preferences > Appearance).
 
 ![The Porcelain theme](guide/theme-porcelain.png)
@@ -425,7 +440,7 @@ Linux (Command-,).
 | Playback | The output device; ReplayGain (which gain, preamps, clipping, measuring tracks without it); crossfade |
 | Plug-ins | The effect chain, and the plug-ins found (scan here) |
 | Keyboard Shortcuts | Every command's keys |
-| Appearance | The theme, the text size, and whether to check for a new version |
+| Appearance | The theme in use, with Theme Manager…, the text size, and whether to check for a new version |
 
 ## 18. Where things are kept
 

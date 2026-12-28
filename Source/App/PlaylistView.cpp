@@ -158,7 +158,7 @@ int PlaylistView::getNumRows() { return (int) ctx.c.active().items.size(); }
 void PlaylistView::paintRowBackground (Graphics& g, int row, int, int, bool selected)
 {
     const bool playingRow = ctx.c.playing() && ctx.c.playlists.playing == ctx.c.playlists.active && ctx.c.playingIndex() == row;
-    if (selected) g.fillAll (theme::raised.brighter (0.15f));
+    if (selected) g.fillAll (theme::chosenRow());
     else if (row % 2) g.fillAll (theme::lane);
     if (playingRow)
     {
@@ -181,14 +181,15 @@ void PlaylistView::paintCell (Graphics& g, int row, int column, int w, int h, bo
         else
             for (size_t q = 0; q < ctx.c.upNext.size(); ++q)
                 if (ctx.c.upNext[q] == std::make_pair (ctx.c.playlists.active, row)) mark = String ((int) q + 1);
-        g.setColour (playingRow ? theme::accent : theme::textSecondary);
+        // The accent where it can be seen: a light theme's can be nearly as light as the list.
+        g.setColour (! playingRow ? theme::textSecondary : theme::contrast (theme::accent, theme::roll) >= 3.0 ? theme::accent : theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
         g.drawText (mark, 0, 0, w, h, Justification::centred);
         return;
     }
     const auto& t = ctx.c.track (items[(size_t) row]);
     const auto text = u8 (tf::format (col.pattern.toStdString(), t, row + 1, (int) items.size()));
-    g.setColour (playingRow ? theme::text : theme::text.withMultipliedAlpha (0.92f));
+    g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints, playingRow));
     const bool right = col.pattern.contains ("length") || col.pattern.contains ("tracknumber") || col.pattern.contains ("bitrate");
     g.drawText (text, 6, 0, w - 12, h, right && ! col.pattern.contains ("codec") ? Justification::centredRight : Justification::centredLeft, true);

@@ -35,3 +35,5 @@ One record per choice, by number. Code comments cite them: "(decision 0014)".
 | 0029 | [A newer version, said (from Kalibre)](0029-a-newer-version-said.md) |
 | 0030 | [Messages short and impersonal (from Kalibre)](0030-messages-short-and-impersonal.md) |
 | 0031 | [Tests with the compiler watching (from Kalibre)](0031-tests-with-the-compiler-watching.md) |
+| 0032 | [Twenty-one themes (from Kalibre)](0032-twenty-one-themes.md) |
+| 0033 | [The Theme Manager and Theme Creator (from Kalibre)](0033-theme-manager.md) |

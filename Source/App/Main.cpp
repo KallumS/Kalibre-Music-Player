@@ -4,6 +4,7 @@
 #include "FilePanels.h"
 #include "MainComponent.h"
 #include "MediaKeys.h"
+#include "ThemeManager.h"
 
 namespace kp
 {
@@ -85,7 +86,7 @@ public:
         LookAndFeel::setDefaultLookAndFeel (&look);
         tips = std::make_unique<TooltipWindow> (nullptr, 600);
         controller = std::make_unique<Controller>();
-        theme::usePalette (controller->settings.getInt ("theme", 0));
+        useKeptTheme (controller->settings);
         theme::setScale (controller->settings.getInt ("textSize", 100) / 100.0f);
         window = std::make_unique<MainWindow> (*controller);
         ui::placeFilePanelsAtTop();

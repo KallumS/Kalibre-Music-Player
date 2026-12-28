@@ -14,3 +14,4 @@ one first.
 **The first conversation, whole**: [2026-11-25-chat-history.md](2026-11-25-chat-history.md):
 every message from 25 to 29 November and what was done, ending with the
 guide's pictures drawn again from 0.3.3.
+| [28 December 2026](2026-12-28-themes-from-kalibre-1.1.md) | Kalibre 1.1.0's themes, Theme Manager and Theme Creator (0.5.0) |

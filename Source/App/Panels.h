@@ -24,6 +24,7 @@ struct Context
 {
     Controller& c;
     juce::ApplicationCommandManager& commands;
+    std::function<void()> themeChanged {};   // for the window, whose panels are made again in the theme now
 };
 
 struct PanelType

@@ -96,6 +96,7 @@ void describe (juce::CommandID id, juce::ApplicationCommandInfo& info)
         case editLayout: set ("Edit Layout", "View", "Rearrange the window's panels"); key ('e', cmd); break;
         case miniPlayer: set ("Mini Player", "View", "The window as a small strip: what's playing and the transport"); key ('m', cmd | shift); break;
         case resetLayout: set ("Back to the First Layout", "View", {}); break;
+        case themeManager: set ("Theme Manager" + dots, "View", "Every theme, and making one of your own"); break;
         case textBigger: set ("Bigger Text", "View", {}); key ('=', cmd); break;
         case textSmaller: set ("Smaller Text", "View", {}); key ('-', cmd); break;
         case keyboardShortcuts: set ("Keyboard Shortcuts" + dots, "View", {}); break;
