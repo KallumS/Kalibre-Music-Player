@@ -26,7 +26,8 @@ a DAW and has no place here.
 ## Where it was left
 
 On `claude/from-kalibre-1.0`, with 0.4.0, on top of pull request #7. Built and
-tested on the Mac; Windows and Linux by GitHub's checks.
+tested on the Mac; Windows and Linux by GitHub's checks. The musician
+asked for it to be merged and released once they pass.
 
 FFmpeg's build needs `pkg-config`, which the musician's Mac doesn't have. A
 small script that answers for Opus stood in for it, for this build only.

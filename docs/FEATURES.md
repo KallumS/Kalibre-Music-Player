@@ -1,6 +1,6 @@
 # Features
 
-What was asked for, and where it stands (0.4.0). ✅ done, and tested
+What was asked for, and where it stands (0.5.0). ✅ done, and tested
 automatically on CI; 🟡 done and built on every system, but no automated test
 can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 
