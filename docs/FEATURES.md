@@ -36,7 +36,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 |---|---|
 | ✅ Rearrangeable layout | Edit Layout: replace, split, tab, remove; dividers dragged; five presets. Tested, and in the renders. |
 | ✅ Mini player | View > Mini Player: a strip with the cover, what's playing, the seek bar and Previous/Play/Next, in front of other windows. Tested; the window's behaviour on the Mac is 🟡. |
-| ✅ Themes | Kalibre's twenty-one, and text size (0032). |
+| ✅ Themes | Kalibre's twenty, and text size (0032). |
 | ✅ Theme Manager, Theme Creator | Your own themes, in the same files as Kalibre's (0033). |
 | ✅ Keyboard shortcuts | Every command, changed in Preferences, kept. |
 | 🟡 A newer version said | GitHub asked at start; View Release… in the message line; off in Preferences (0029). Reading the answer is tested; the asking can't be until there's a release. |

@@ -178,6 +178,12 @@ target_link_libraries(KalibrePlayer PRIVATE
 # so a change can be seen from Linux (Kalibre's decision 0023).
 if(KP_BUILD_TESTS)
     juce_add_console_app(KPAppTests PRODUCT_NAME "Kalibre Player App Tests")
+    # The tests watched (0031) are for the player: JUCE's copies of the sound libraries are left as they come.
+    # (Vorbis reads one past a table at the top frequency, and multiplies it by nought.)
+    if(CMAKE_C_FLAGS MATCHES "sanitize=.*undefined")
+        file(GLOB _codecs "${juce_SOURCE_DIR}/modules/juce_audio_formats/*.c")
+        set_source_files_properties(${_codecs} PROPERTIES COMPILE_OPTIONS "-fno-sanitize=undefined")
+    endif()
     target_sources(KPAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestFormats.cpp Tests/App/TestPlayer.cpp
                                       Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp Tests/App/TestFromKalibre.cpp Tests/App/TestThemeManager.cpp)
     target_include_directories(KPAppTests PRIVATE Tests)

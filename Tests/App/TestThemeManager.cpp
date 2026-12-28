@@ -1,4 +1,4 @@
-// The twenty-one themes (0032), View > Theme Manager... and the Theme Creator in it (0033).
+// The twenty themes (0032), View > Theme Manager... and the Theme Creator in it (0033).
 #include "AppTestHelpers.h"
 #include "Check.h"
 #include "Commands.h"
@@ -90,12 +90,12 @@ bool reads (const theme::Palette& p, const String& which)
 }
 } // namespace
 
-TEST ("themes (0032): twenty-one, every word 7:1 in each, a chosen row's too; the choice is kept by its name, and an earlier version's by its place")
+TEST ("themes (0032): twenty, every word 7:1 in each, a chosen row's too; the choice is kept by its name, and an earlier version's by its place")
 {
     Look look;
-    CHECK_EQ (theme::builtIn(), 21);
+    CHECK_EQ (theme::builtIn(), 20);
     CHECK_EQ (String (theme::palettes()[0].name), String ("Midnight Yellow"));
-    CHECK_EQ (String (theme::palettes()[20].name), String ("Silver Lagoon"));
+    CHECK_EQ (String (theme::palettes()[4].name), String ("Silver Lagoon"));
     for (int i = 0; i < theme::builtIn(); ++i)
     {
         const auto& p = theme::palettes()[(size_t) i];
@@ -108,6 +108,7 @@ TEST ("themes (0032): twenty-one, every word 7:1 in each, a chosen row's too; th
     }
     CHECK_EQ (theme::paletteKept ("Slate Mint", 0), 14);
     CHECK_EQ (theme::paletteKept ("No Longer Here", 14), 0);
+    CHECK_EQ (theme::paletteKept ("Porcelain", 4), 0);   // taken out
     CHECK_EQ (theme::paletteKept ("", 4), 4);        // from 0.4.0, which kept only the place
     CHECK_EQ (theme::paletteKept ("", 14), 0);
 }
@@ -193,23 +194,23 @@ TEST ("theme manager (0033): every theme's a picture; a click uses it and it's k
         auto* lagoon = called (v, "Silver Lagoon");
         CHECK (lagoon != nullptr);
         if (lagoon) press (*lagoon, { 20, 20 });
-        CHECK_EQ (theme::currentPalette(), 20);
+        CHECK_EQ (theme::currentPalette(), 4);
         CHECK_EQ (c.settings.get ("themeName"), String ("Silver Lagoon"));
-        CHECK_EQ (c.settings.getInt ("theme", -1), 0);   // 0.4.0 has no such place
+        CHECK_EQ (c.settings.getInt ("theme", -1), 4);   // 0.4.0 has a light one there too
         keep (v, "theme-manager-light");
         CHECK (button (v, "Edit\xe2\x80\xa6") != nullptr && ! button (v, "Edit\xe2\x80\xa6")->isEnabled());   // Kalibre's own stay
         CHECK (button (v, "Delete\xe2\x80\xa6") != nullptr && ! button (v, "Delete\xe2\x80\xa6")->isEnabled());
 
         v.newTheme();
         CHECK (v.making() && ! v.changed());
-        CHECK (theme::ground == theme::palettes()[20].ground);
+        CHECK (theme::ground == theme::palettes()[4].ground);
         CHECK (called (v, "Audio Armed") == nullptr);   // the player has none
         auto* picker = called (v, "Colour Picker");
         CHECK (picker != nullptr && picker->getWidth() > 150 && picker->getHeight() > 150);
         if (picker == nullptr) return;
         press (*picker, { (float) picker->getWidth() * 0.6f, (float) picker->getHeight() * 0.65f });
         CHECK (v.changed());
-        CHECK (v.beingMade()->colours[Making::window] != theme::palettes()[20].ground);
+        CHECK (v.beingMade()->colours[Making::window] != theme::palettes()[4].ground);
         CHECK (theme::ground == theme::palettes()[(size_t) theme::builtIn()].ground);
         CHECK (theme::contrast (theme::text, theme::ground) >= 7.0);
         CHECK_EQ (c.settings.get ("themeName"), String ("Silver Lagoon"));   // not kept until it's saved

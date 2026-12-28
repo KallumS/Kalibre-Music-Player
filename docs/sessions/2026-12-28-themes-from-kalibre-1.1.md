@@ -5,7 +5,8 @@ KalibreOS and KalibrePlayer".
 
 ## Done (0.5.0)
 
-- Kalibre's twenty-one themes (0032).
+- Kalibre's twenty themes (0032). There were twenty-one until the musician had
+  Porcelain taken out, the same day.
 - The Theme Manager and Theme Creator (0033), with seven tests of their own.
 - Chosen rows and the mark for what's playing can be read in every theme.
 
@@ -14,6 +15,8 @@ KalibreOS and KalibrePlayer".
 - The transport's times and the message line's small words sat at 6.6:1 in
   Midnight Yellow, under the rule of 7:1, since the start. Mended, with a test.
 - The Theme Manager wouldn't open again in the instant after it was closed.
+- GitHub's memory check stopped at a harmless read in JUCE's Ogg Vorbis code. That
+  one check no longer covers JUCE's own Vorbis and FLAC files (0031).
 
 Kalibre 1.1.0's other work, instruments that come in with a DAWproject, is for
 a DAW and has no place here.

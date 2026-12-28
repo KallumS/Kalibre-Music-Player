@@ -9,8 +9,8 @@ the middle one (0.4.0), an update with five or more major features the first
 
 Kalibre 1.1.0's themes, brought over.
 
-- Twenty-one themes in place of twelve, the same as Kalibre's; the earlier ones
-  are more unlike each other than they were (0032).
+- Twenty themes in place of twelve, the same as Kalibre's; the earlier ones
+  are more unlike each other than they were, and Porcelain is gone (0032).
 - View > Theme Manager… shows each as a small picture. It takes the place of
   View > Theme (0033).
 - The Theme Creator makes a theme of your own, from colours you pick. Its file

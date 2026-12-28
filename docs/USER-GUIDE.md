@@ -352,7 +352,7 @@ Oscilloscope, Goniometer, Spectrum, Peak Meter, Loudness, Add-on Console.
 
 ![The Album Art layout](guide/album-art.png)
 
-**View > Theme Manager…** has Kalibre's twenty-one themes, each as a small
+**View > Theme Manager…** has Kalibre's twenty themes, each as a small
 picture. Click one to use it.
 
 ![The Theme Manager](guide/theme-manager.png)
@@ -370,7 +370,7 @@ Each theme you make is a file, and the same file works in Kalibre.
 **Command-=** and **Command--**
 make the text bigger and smaller (also in Preferences > Appearance).
 
-![The Porcelain theme](guide/theme-porcelain.png)
+![The Silver Lagoon theme](guide/theme-silver-lagoon.png)
 
 ## 15. Keyboard shortcuts
 

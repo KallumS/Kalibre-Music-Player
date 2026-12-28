@@ -174,7 +174,6 @@ std::vector<Palette>& everyPalette()
             { "Violet Lime",   0.760f, 0.46f, Colour (0xff9BFF5A), Colour (0xffFFB08F), false, 1.00f, Colour (0xffC9B0E8) },
             { "Crimson Night", 0.985f, 0.54f, Colour (0xffFF7E6E), Colour (0xffFFD27A), false, 1.00f, Colour (0xffE8B4B4) },
             { "Obsidian",      0.710f, 0.20f, Colour (0xffC9B6FF), Colour (0xffFF9E96), false, 0.40f, Colour (0xffA9A6BC) },
-            { "Porcelain",     0.750f, 0.50f, Colour (0xffFF8FCB), Colour (0xff9C1F16), true, 1.00f, Colour (0xffD9C8F2) },
             { "Cobalt Flare",  0.625f, 0.62f, Colour (0xffFF8A70), Colour (0xffFFD86E), false, 1.15f, Colour (0xffA9BFF5) },
             { "Emerald Glow",  0.370f, 0.46f, Colour (0xff6CFF8E), Colour (0xffFFA796), false, 1.00f, Colour (0xffD8D9A4) },
             { "Ember Gold",    0.065f, 0.55f, Colour (0xffFFCB45), Colour (0xffFF9E96), false, 1.00f, Colour (0xffE3BE96) },
@@ -197,6 +196,7 @@ std::vector<Palette>& everyPalette()
         };
         for (auto& s : specs) v.push_back (build (s));
         for (auto& d : drawn) v.push_back (build (d));   // at the end, as the theme chosen is kept by its place (0032)
+        std::rotate (v.begin() + 4, v.end() - 1, v.end());   // Silver Lagoon, where Porcelain was, so every other keeps its place
         v.reserve (v.size() + (size_t) mostOwn);   // what's there stays where it is as the user's own come and go
         return v;
     }();

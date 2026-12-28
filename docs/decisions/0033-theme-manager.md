@@ -3,7 +3,7 @@
 Accepted, 28 December 2026. From Kalibre's 0244.
 
 **View > Theme Manager…** takes the place of the Theme menu, and of the list in
-Preferences: twenty-one names say little, small pictures say enough.
+Preferences: twenty names say little, small pictures say enough.
 
 The Theme Creator is in the same window. The parts to pick are Kalibre's, by
 the names of what they are here; Audio Armed, which the player has no use for,

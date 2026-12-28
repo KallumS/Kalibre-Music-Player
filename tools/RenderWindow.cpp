@@ -82,7 +82,7 @@ int main (int argc, char** argv)
     main.setSize (1400, 860);
     theme::usePalette (4);
     main.layoutView().setLayout (layout::presets()[2].root);
-    snap ("Theme Porcelain");
+    snap ("Theme Silver Lagoon");
     for (int k = 0; k < theme::builtIn(); ++k)
     {
         theme::usePalette (k);
