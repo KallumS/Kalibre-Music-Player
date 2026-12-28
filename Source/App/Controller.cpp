@@ -26,6 +26,7 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
     {
         for (auto& t : b.found)
         {
+            if (! library.isWatched (t.location)) continue;   // its folder was removed while it was read (0034)
             if (t.added == 0) t.added = juce::Time::currentTimeMillis();
             outside.erase (t.location);
             library.put (std::move (t));
@@ -733,7 +734,9 @@ void Controller::rescan (const juce::StringArray& foldersIn)
     juce::StringArray folders = foldersIn;
     if (folders.isEmpty()) for (auto& f : library.folders) folders.add (str (f));
     if (folders.isEmpty()) return;
-    // A scan already going looks at every folder it was given and these too.
+    // A scan already going is stopped, and what it had left is looked through with these (0034).
+    for (auto& f : scanner.stop())
+        if (std::find (library.folders.begin(), library.folders.end(), std8 (f)) != library.folders.end()) folders.addIfNotAlreadyThere (f);
     std::unordered_map<std::string, LibraryScanner::Known> known;
     for (auto& t : library.tracks()) known[t.location] = { t.modified, t.fileSize };
     scanStatus = juce::String::fromUTF8 ("Scanning the library\xe2\x80\xa6");

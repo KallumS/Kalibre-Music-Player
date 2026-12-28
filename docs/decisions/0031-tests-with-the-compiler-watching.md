@@ -14,5 +14,6 @@ there and known to be harmless goes in `tools/thread_checks.txt`, with the reaso
 JUCE carries its own copies of FLAC, Ogg, Vorbis and Opus, built with the player,
 so its sound-format files are told not to be watched for sums that mean nothing
 (`cmake/App.cmake`). Vorbis's encoder reads one number past a table at the top
-frequency, then multiplies it by nought: nothing heard changes. Memory is still
-watched there.
+frequency, then multiplies it by nought: nothing heard changes. The same goes for
+TagLib, which hands a length of nought and no address to the system, and libarchive.
+Memory is still watched in all of them.

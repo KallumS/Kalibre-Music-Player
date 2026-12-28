@@ -50,11 +50,14 @@ public:
     // Looks through these folders, knowing what the library has (location -> modified, size).
     void scan (const juce::StringArray& folders, std::unordered_map<std::string, Known> known);
     void cancel();
+    // Stops the scan going, if there is one; the folders it hadn't finished with (0034).
+    juce::StringArray stop();
     bool busy() const { return isThreadRunning(); }
 
 private:
     juce::StringArray folders;
     std::unordered_map<std::string, Known> known;
+    std::atomic<bool> finished { true };
     std::mutex lock;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
     void run() override;

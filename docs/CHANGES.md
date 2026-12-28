@@ -16,6 +16,8 @@ Kalibre 1.1.0's themes, brought over.
 - The Theme Creator makes a theme of your own, from colours you pick. Its file
   works in Kalibre too, and Kalibre's works here (0033).
 - What's chosen in a list, and what's playing, can be read in every theme.
+- Fixed: of two library folders added quickly, one could show no music until the
+  library was looked through again (0034).
 - Fixed: the transport's times, and warnings in the message line, were a little
   hard to read in some themes.
 

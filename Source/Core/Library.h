@@ -52,6 +52,7 @@ public:
     // and found again when they're back, but search() passes them over (0024).
     std::vector<std::string> away;
     bool isAway (const std::string& location) const;
+    bool isWatched (const std::string& location) const;   // in one of the folders
     size_t shown() const;                   // the tracks that aren't away
     std::uint64_t revision() const { return rev; }   // goes up on each change
 

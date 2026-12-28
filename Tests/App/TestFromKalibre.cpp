@@ -74,6 +74,26 @@ struct Room
 } // namespace
 
 //==============================================================================
+TEST ("library (0034): folders added one after another are all looked through, though each scan stops the one before; one removed isn't brought back")
+{
+    const auto root = test::scratch().getChildFile ("queue");
+    for (int k = 0; k < 4; ++k) song ("queue/" + juce::String (k) + "/a.flac", "Song");
+    Controller c (test::scratch().getChildFile ("queue-settings"), false);
+    for (int k = 0; k < 4; ++k) c.addFolder (root.getChildFile (juce::String (k)));
+    CHECK (test::waitFor ([&] { return c.library.size() == 4 && ! c.scanning(); }, 5000));
+    CHECK_EQ (c.library.size(), (size_t) 4);
+
+    song ("queue/gone/a.flac", "Gone");
+    song ("queue/last/a.flac", "Last");
+    c.addFolder (root.getChildFile ("gone"));
+    c.removeFolder (root.getChildFile ("gone").getFullPathName());
+    c.addFolder (root.getChildFile ("last"));
+    CHECK (test::waitFor ([&] { return c.library.size() == 5 && ! c.scanning(); }, 5000));
+    test::waitFor ([] { return false; }, 200);
+    CHECK_EQ (c.library.size(), (size_t) 5);
+    CHECK (c.library.find (at (root.getChildFile ("gone/a.flac"))) == nullptr);
+}
+
 TEST ("away (0024): a library folder that isn't there keeps its tracks, unseen, and they're back when it is")
 {
     song ("away/drive/one.flac", "One");

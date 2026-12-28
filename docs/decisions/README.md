@@ -37,3 +37,4 @@ One record per choice, by number. Code comments cite them: "(decision 0014)".
 | 0031 | [Tests with the compiler watching (from Kalibre)](0031-tests-with-the-compiler-watching.md) |
 | 0032 | [Kalibre's twenty themes](0032-twenty-one-themes.md) |
 | 0033 | [The Theme Manager and Theme Creator (from Kalibre)](0033-theme-manager.md) |
+| 0034 | [No folder forgotten between scans](0034-no-folder-forgotten.md) |

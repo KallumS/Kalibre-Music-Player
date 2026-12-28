@@ -72,6 +72,11 @@ bool Library::isAway (const std::string& l) const
     return std::any_of (away.begin(), away.end(), [&l] (const std::string& f) { return under (l, f); });
 }
 
+bool Library::isWatched (const std::string& l) const
+{
+    return std::any_of (folders.begin(), folders.end(), [&l] (const std::string& f) { return under (l, f); });
+}
+
 size_t Library::shown() const
 {
     if (away.empty()) return all.size();

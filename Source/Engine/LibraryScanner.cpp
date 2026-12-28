@@ -16,11 +16,18 @@ void LibraryScanner::cancel()
     stopThread (10000);
 }
 
+juce::StringArray LibraryScanner::stop()
+{
+    cancel();
+    return finished ? juce::StringArray() : folders;
+}
+
 void LibraryScanner::scan (const juce::StringArray& f, std::unordered_map<std::string, Known> k)
 {
     cancel();
     folders = f;
     known = std::move (k);
+    finished = false;
     startThread (juce::Thread::Priority::low);
 }
 
@@ -122,6 +129,7 @@ void LibraryScanner::run()
     batch.finished = true;
     batch.status = {};
     send (true);
+    finished = true;
 }
 
 } // namespace kp
