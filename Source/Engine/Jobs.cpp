@@ -1,5 +1,6 @@
 #include "Jobs.h"
 #include "Decoder.h"
+#include "KeptFile.h"
 #include "Sources.h"
 #include "TagIO.h"
 #include "TitleFormat.h"
@@ -8,6 +9,12 @@
 
 namespace kp
 {
+
+namespace
+{
+const char* const cutShort = "reading stopped before the end (check its drive)";
+const char* const cantWrite = "the file can't be written (check the disk's free space)";
+} // namespace
 
 juce::File convertTarget (const Track& t, const ConvertOptions& o)
 {
@@ -19,12 +26,25 @@ juce::File convertTarget (const Track& t, const ConvertOptions& o)
     return o.folder.getChildFile (relative + "." + (f ? f->extension : std::string ("flac")));
 }
 
-bool convert (const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel)
+namespace
+{
+// Whether what's written beside the sound (tags, a cover) fits: TagLib doesn't say when a
+// disk fills, so there has to be plenty first, for it to move things about.
+bool roomFor (const juce::File& f, juce::int64 bytes)
+{
+    const auto need = bytes * 2 + 64 * 1024;
+    if (const auto room = KeptFile::roomForTest.load(); room >= 0) return room - f.getSize() >= need;
+    return f.getVolumeTotalSize() <= 0 || f.getBytesFreeOnVolume() >= need;   // a volume that doesn't say how big it is: tried
+}
+
+using Opener = std::function<std::unique_ptr<juce::InputStream> (juce::String&)>;
+
+bool convertFrom (const Opener& source, const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel)
 {
     out = convertTarget (t, o);
-    if (out.existsAsFile() && ! o.overwrite) { error = out.getFileName() + " is there already"; return false; }
-    if (! out.getParentDirectory().createDirectory()) { error = "the folder couldn't be made"; return false; }
-    auto in = sources::open (t.location, error);
+    if (out.existsAsFile() && ! o.overwrite) { error = out.getFileName() + " already exists"; return false; }
+    if (! out.getParentDirectory().createDirectory()) { error = "the folder can't be created"; return false; }
+    auto in = source (error);
     if (! in) return false;
     auto d = Decoder::open (std::move (in), juce::String::fromUTF8 (location::fileName (t.location).c_str()), error);
     if (! d) return false;
@@ -34,7 +54,9 @@ bool convert (const Track& t, const ConvertOptions& o, juce::File& out, juce::St
     // Written beside, then put in place, so a stopped conversion leaves nothing half made.
     const auto temp = out.getSiblingFile ("." + out.getFileNameWithoutExtension() + ".part." + out.getFileExtension().substring (1));
     auto enc = Encoder::create (temp, o.encode, rate, channels, error);
-    if (! enc) return false;
+    // Whatever goes wrong from here, nothing half made is left.
+    const auto giveUp = [&] (const juce::String& why) { enc.reset(); temp.deleteFile(); error = why; return false; };
+    if (! enc) return giveUp (juce::String (error));
     const double gain = o.applyReplayGain ? rg::linearGain (rg::read (t), o.replayGain, false) : 1.0;
     const int block = 4096;
     std::vector<float> inter ((size_t) block * (size_t) channels);
@@ -43,15 +65,16 @@ bool convert (const Track& t, const ConvertOptions& o, juce::File& out, juce::St
     for (int c = 0; c < channels; ++c) ptrs[(size_t) c] = planar[(size_t) c].data();
     for (;;)
     {
-        if (cancel && cancel->load()) { enc.reset(); temp.deleteFile(); error = "stopped"; return false; }
+        if (cancel && cancel->load()) return giveUp ("stopped");
         const int got = d->read (inter.data(), block);
         if (got <= 0) break;
         for (int i = 0; i < got; ++i)
             for (int c = 0; c < channels; ++c)
                 planar[(size_t) c][(size_t) i] = (float) (inter[(size_t) i * (size_t) channels + (size_t) c] * gain);
-        if (! enc->write (ptrs.data(), got)) { enc.reset(); temp.deleteFile(); error = "the file couldn't be written"; return false; }
+        if (! enc->write (ptrs.data(), got)) return giveUp (cantWrite);
     }
-    if (! enc->finish()) { enc.reset(); temp.deleteFile(); error = "the file couldn't be finished"; return false; }
+    if (d->failed()) return giveUp (cutShort);
+    if (! enc->finish()) return giveUp (cantWrite);
     enc.reset();
 
     // Tags: the track's, without ReplayGain if it's in the sound now.
@@ -60,24 +83,39 @@ bool convert (const Track& t, const ConvertOptions& o, juce::File& out, juce::St
         for (auto it = tags.begin(); it != tags.end();)
             it = it->first.rfind ("replaygain_", 0) == 0 || it->first.rfind ("r128_", 0) == 0 ? tags.erase (it) : std::next (it);
     const auto tempLoc = temp.getFullPathName().toStdString();
+    juce::String mime;
+    const auto cover = o.copyCover ? tagio::embeddedCover (t.location, mime) : juce::MemoryBlock();
+    juce::int64 beside = (juce::int64) cover.getSize();
+    for (auto& [k, values] : tags) for (auto& v : values) beside += (juce::int64) (k.size() + v.size());
+    if (beside > 0 && ! roomFor (temp, beside)) return giveUp (cantWrite);
     juce::String tagError;
-    if (! tags.empty()) tagio::write (tempLoc, tags, tagError);
-    if (o.copyCover)
-    {
-        juce::String mime;
-        auto cover = tagio::embeddedCover (t.location, mime);
-        if (! cover.isEmpty()) tagio::writeCover (tempLoc, cover, mime);
-    }
+    if (! tags.empty() && ! tagio::write (tempLoc, tags, tagError)) return giveUp ("tags can't be written: " + tagError);
+    if (! cover.isEmpty() && ! tagio::writeCover (tempLoc, cover, mime)) return giveUp ("the cover can't be written");
     if (out.existsAsFile()) out.deleteFile();
-    if (! temp.moveFileTo (out)) { temp.deleteFile(); error = "the file couldn't be put in place"; return false; }
+    if (! temp.moveFileTo (out)) return giveUp ("the file can't be put in place");
     return true;
+}
+} // namespace
+
+bool convert (const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel)
+{
+    return convertFrom ([&t] (juce::String& e) { return sources::open (t.location, e); }, t, o, out, error, cancel);
+}
+
+bool convert (std::unique_ptr<juce::InputStream> in, const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel)
+{
+    return convertFrom ([&in] (juce::String&) { return std::move (in); }, t, o, out, error, cancel);
 }
 
 bool measure (const std::string& location, rg::Result& result, juce::String& error, const std::atomic<bool>* cancel)
 {
     auto in = sources::open (location, error);
-    if (! in) return false;
-    auto d = Decoder::open (std::move (in), juce::String::fromUTF8 (location::fileName (location).c_str()), error);
+    return in && measure (std::move (in), juce::String::fromUTF8 (location::fileName (location).c_str()), result, error, cancel);
+}
+
+bool measure (std::unique_ptr<juce::InputStream> in, const juce::String& name, rg::Result& result, juce::String& error, const std::atomic<bool>* cancel)
+{
+    auto d = Decoder::open (std::move (in), name, error);
     if (! d) return false;
     const int channels = std::clamp (d->info().channels, 1, 8);
     d->setOutput (d->info().sampleRate, channels);
@@ -97,6 +135,7 @@ bool measure (const std::string& location, rg::Result& result, juce::String& err
             for (int c = 0; c < channels; ++c) planar[(size_t) c][(size_t) i] = inter[(size_t) i * (size_t) channels + (size_t) c];
         a.process (ptrs.data(), channels, got);
     }
+    if (d->failed()) { error = cutShort; return false; }
     result = a.finish();
     return true;
 }
@@ -104,19 +143,19 @@ bool measure (const std::string& location, rg::Result& result, juce::String& err
 bool moveFile (const juce::File& from, const juce::File& to, bool copy, juce::String& error)
 {
     if (from == to) return true;
-    if (! from.existsAsFile()) { error = from.getFileName() + " isn't there"; return false; }
+    if (! from.existsAsFile()) { error = from.getFileName() + " not found"; return false; }
     // A change of case only, on a disk that ignores case, is a rename through another name.
     const bool sameButCase = from.getFullPathName().equalsIgnoreCase (to.getFullPathName());
-    if (to.exists() && ! sameButCase) { error = to.getFileName() + " is there already"; return false; }
-    if (! to.getParentDirectory().createDirectory()) { error = "the folder couldn't be made"; return false; }
-    if (copy) { if (! from.copyFileTo (to)) { error = "it couldn't be copied"; return false; } return true; }
+    if (to.exists() && ! sameButCase) { error = to.getFileName() + " already exists"; return false; }
+    if (! to.getParentDirectory().createDirectory()) { error = "the folder can't be created"; return false; }
+    if (copy) { if (! from.copyFileTo (to)) { error = "it can't be copied"; return false; } return true; }
     if (sameButCase)
     {
         auto between = to.getSiblingFile (".kp-rename-" + juce::String (juce::Random::getSystemRandom().nextInt64()));
-        if (! from.moveFileTo (between) || ! between.moveFileTo (to)) { error = "it couldn't be renamed"; return false; }
+        if (! from.moveFileTo (between) || ! between.moveFileTo (to)) { error = "it can't be renamed"; return false; }
         return true;
     }
-    if (! from.moveFileTo (to)) { error = "it couldn't be moved"; return false; }
+    if (! from.moveFileTo (to)) { error = "it can't be moved"; return false; }
     // A folder left empty by the move goes too.
     auto dir = from.getParentDirectory();
     for (int k = 0; k < 3 && dir.isDirectory() && dir.getNumberOfChildFiles (juce::File::findFilesAndDirectories, "*") == 0; ++k)

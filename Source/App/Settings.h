@@ -30,11 +30,11 @@ public:
     void set (const juce::String& key, const juce::var& value);
     std::unique_ptr<juce::XmlElement> getXml (const juce::String& key) const;
     void setXml (const juce::String& key, const juce::XmlElement*);
-    void save();
+    bool save();
 
     // Text kept in a file of its own (the library, the playlists).
     juce::String load (const juce::String& name) const;
-    bool store (const juce::String& name, const juce::String& text) const;
+    bool store (const juce::String& name, const juce::String& text) const;   // false: not saved, and the one before is as it was
 
 private:
     juce::File dir;

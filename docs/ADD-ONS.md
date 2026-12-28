@@ -9,6 +9,8 @@ An add-on is a Lua 5.4 script: a .lua file, or a folder with main.lua in it (or 
 -- description: Says what's playing.
 ```
 
+Lua's own functions are there too (files with io.open, os.date, string…), but nothing that runs a program or loads machine code (os.execute, io.popen, package.loadlib), os.exit, or the debug library but for debug.traceback.
+
 It reaches the player through the table "kalibre":
 
 EVENTS  kalibre.on(event, function(...) end)

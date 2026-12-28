@@ -24,9 +24,11 @@ public:
 
 private:
     Controller& c;
-    theme::HouseButton stopJobs { "Stop", "Stop the work going on." };
-    void messageChanged() override { repaint(); }
+    theme::HouseButton stopJobs { "Stop", "Stops the current work." };
+    theme::HouseButton viewRelease { juce::String::fromUTF8 ("View Release\xe2\x80\xa6"), "Opens the new version's page in the browser." };
+    void messageChanged() override;
     void timerCallback() override;
+    bool showsRelease() const { return c.newRelease && c.messageText.isEmpty(); }   // when nothing else is said
 };
 
 class MainComponent : public juce::Component,

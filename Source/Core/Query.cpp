@@ -358,7 +358,7 @@ Query::Query (const std::string& textIn, std::int64_t nowMs)
         Parser p { tokens, 0, nowMs, {} };
         auto r = p.orExpr();
         if (r && p.i == tokens.size()) { root = std::move (r); return; }
-        err = p.error.empty() ? "Part of it couldn't be read." : p.error;
+        err = p.error.empty() ? "Part of it can't be read." : p.error;
     }
     std::string words;
     for (auto& tok : tokens) { if (! words.empty()) words += ' '; words += tok.quoted ? "\"" + tok.text + "\"" : tok.text; }

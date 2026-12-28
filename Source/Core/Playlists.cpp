@@ -210,7 +210,7 @@ std::string Playlists::toJson() const
         all.push_back (x);
     }
     j["lists"] = all;
-    return j.dump();
+    return j.dump (-1, ' ', false, json::error_handler_t::replace);   // a name that isn't UTF-8 doesn't stop the save (0025)
 }
 
 bool Playlists::fromJson (const std::string& s)

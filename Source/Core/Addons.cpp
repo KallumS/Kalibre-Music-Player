@@ -424,13 +424,14 @@ bool Host::load (const std::string& id, const std::string& code)
     s->L = luaL_newstate();
     auto* L = s->L;
     luaL_openlibs (L);
-    // No os.exit, and no reaching outside through io.popen.
-    lua_getglobal (L, "os");
-    lua_pushnil (L); lua_setfield (L, -2, "exit");
-    lua_pop (L, 1);
-    lua_getglobal (L, "io");
-    if (lua_istable (L, -1)) { lua_pushnil (L); lua_setfield (L, -2, "popen"); }
-    lua_pop (L, 1);
+    // An add-on reads and writes files, but runs no program (os.execute, io.popen), loads no
+    // machine code (loadlib, and require's last two ways), doesn't quit the player, and can't
+    // take off its own time limit (debug, but for traceback).
+    luaL_dostring (L, "os.exit, os.execute, io.popen, package.loadlib = nil\n"
+                      "package.searchers[4], package.searchers[3], package.cpath = nil, nil, ''\n"
+                      "local traceback = debug.traceback\n"
+                      "for k in pairs (debug) do debug[k] = nil end\n"
+                      "debug.traceback = traceback");
     lua_pushlightuserdata (L, s.get());
     lua_setfield (L, LUA_REGISTRYINDEX, "kalibre.state");
     lua_pushlightuserdata (L, &api);
@@ -441,7 +442,7 @@ bool Host::load (const std::string& id, const std::string& code)
     lua_sethook (L, hook, LUA_MASKCOUNT, 10000);
     s->deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds ((long long) (timeLimitSeconds * 1000));
 
-    if (luaL_loadbuffer (L, code.data(), code.size(), ("@" + id).c_str()) != LUA_OK || lua_pcall (L, 0, 0, 0) != LUA_OK)
+    if (luaL_loadbufferx (L, code.data(), code.size(), ("@" + id).c_str(), "t") != LUA_OK || lua_pcall (L, 0, 0, 0) != LUA_OK)
     {
         failed (id, trimmedError (L));
         return false;

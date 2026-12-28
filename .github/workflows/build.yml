@@ -16,6 +16,43 @@ permissions:
   contents: write
 
 jobs:
+  checks:
+    name: Memory and threads (Linux)
+    # The tests with the compiler watching, as Kalibre's (decision 0031): memory read after it's let go
+    # or past its end and sums that mean nothing (address, undefined), then two threads at the same thing
+    # at once (thread). The core alone, then the engine and the window, whose threads are the player's.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        watch: ["address,undefined", "thread"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build nasm libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev \
+            libgl1-mesa-dev libcurl4-openssl-dev zlib1g-dev xvfb
+          sudo sysctl vm.mmap_rnd_bits=28   # the thread checker can't start with more
+      - uses: actions/cache@v4
+        with:
+          path: ~/kp-ffmpeg
+          key: ffmpeg-linux-${{ hashFiles('tools/build-ffmpeg.sh', 'cmake/FFmpeg.cmake') }}
+      - name: Build, watched
+        run: |
+          f="-fsanitize=${{ matrix.watch }} -fno-omit-frame-pointer -O1 -g1"
+          case "${{ matrix.watch }}" in address*) f="$f -fno-sanitize-recover=undefined";; esac
+          cmake -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_FLAGS="$f" -DCMAKE_CXX_FLAGS="$f" -DKP_FFMPEG_DIR=$HOME/kp-ffmpeg
+          cmake --build build --target KPTests KPAppTests
+      - name: Core tests, watched
+        run: ./build/KPTests
+      - name: App tests, watched
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+          TSAN_OPTIONS: suppressions=${{ github.workspace }}/tools/thread_checks.txt report_thread_leaks=0
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" "$(find build/KPAppTests_artefacts -type f -name KPAppTests)"
+
   linux:
     name: Linux app
     runs-on: ubuntu-24.04

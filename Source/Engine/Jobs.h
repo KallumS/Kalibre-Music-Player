@@ -42,9 +42,12 @@ struct ConvertOptions
 juce::File convertTarget (const Track&, const ConvertOptions&);
 // Converts one track; `out` is the file made. Tags and the cover go with it.
 bool convert (const Track&, const ConvertOptions&, juce::File& out, juce::String& error, const std::atomic<bool>* cancel = nullptr);
+// The same, reading the sound from a stream already open.
+bool convert (std::unique_ptr<juce::InputStream>, const Track&, const ConvertOptions&, juce::File& out, juce::String& error, const std::atomic<bool>* cancel = nullptr);
 
 // Decodes a track whole and measures it.
 bool measure (const std::string& location, rg::Result&, juce::String& error, const std::atomic<bool>* cancel = nullptr);
+bool measure (std::unique_ptr<juce::InputStream>, const juce::String& name, rg::Result&, juce::String& error, const std::atomic<bool>* cancel = nullptr);
 
 // Moves (or copies) a file, making the folders it needs. Never replaces one that's there.
 bool moveFile (const juce::File& from, const juce::File& to, bool copy, juce::String& error);

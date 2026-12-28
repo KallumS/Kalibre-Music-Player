@@ -18,6 +18,7 @@
 #include "Plugins.h"
 #include "ReplayGain.h"
 #include "Settings.h"
+#include "Updates.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -134,6 +135,12 @@ public:
     juce::String messageText;
     bool messageImportant = false;
 
+    // Whether there's a newer player (0029): GitHub asked in the background, as the player
+    // starts, unless Preferences say not. No answer, or nothing newer, says nothing.
+    void askAboutUpdates();
+    void heardAboutUpdates (const juce::String& answer);
+    std::optional<updates::Release> newRelease;   // shown in the message line until dismissed
+
     void saveAll();
     void loadAddons();
     juce::String importAddon (const juce::File&);   // "" or why not
@@ -147,7 +154,7 @@ public:
     void setVolumeDb (double v) override { setVolume (v); }
     std::optional<Track> nowPlaying() override { return nowPlayingTrack(); }
     std::vector<Track> query (const std::string&) override;
-    int libraryCount() override { return (int) library.size(); }
+    int libraryCount() override { return (int) library.shown(); }
     std::vector<std::string> playlistNames() override;
     int activePlaylist() override { return playlists.active; }
     void setActivePlaylist (int i) override { choosePlaylist (i); }
@@ -180,7 +187,14 @@ private:
     bool quitting = false;
     double startedAt = juce::Time::getMillisecondCounterHiRes() / 1000.0;
     int saveCountdown = 0;
-    bool dirty = false;
+    bool dirty = false, saveFailed = false;
+    int awayCountdown = 0;
+    // False once this has gone: what a thread posted back does nothing.
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
+    std::shared_ptr<std::atomic<bool>> askingAway = std::make_shared<std::atomic<bool>> (false);
+    void watchFolders();
+    void lookForAway();
+    void tellBrokenPlugins();
 
     void timerCallback() override;
     void handle (const Player::Event&);

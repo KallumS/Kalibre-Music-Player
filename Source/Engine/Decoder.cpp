@@ -1,15 +1,15 @@
 #include "Decoder.h"
+#include "Resampling.h"
 
 extern "C"
 {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
-#include <libavutil/opt.h>
-#include <libswresample/swresample.h>
 }
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <vector>
 
@@ -24,21 +24,34 @@ void quiet()
     if (! done) { av_log_set_level (AV_LOG_QUIET); done = true; }
 }
 
+// The file, as FFmpeg reads it. Its length is remembered from when it was opened: asked
+// later, a file whose drive has gone says 0, and its end would seem to have been reached.
+struct Source
+{
+    juce::InputStream* in = nullptr;
+    int64_t length = 0;
+    std::atomic<bool> failed { false };
+};
+
 int readPacket (void* opaque, uint8_t* buf, int size)
 {
-    auto* in = static_cast<juce::InputStream*> (opaque);
-    const int n = in->read (buf, size);
-    return n > 0 ? n : AVERROR_EOF;
+    auto& s = *static_cast<Source*> (opaque);
+    const int n = s.in->read (buf, size);
+    if (n > 0) return n;
+    if (s.in->getPosition() >= s.length) return AVERROR_EOF;
+    s.failed = true;   // nothing more, and it isn't the end (0026)
+    return AVERROR (EIO);
 }
 
 int64_t seekStream (void* opaque, int64_t offset, int whence)
 {
-    auto* in = static_cast<juce::InputStream*> (opaque);
-    if (whence & AVSEEK_SIZE) return in->getTotalLength();
+    auto& s = *static_cast<Source*> (opaque);
+    auto* in = s.in;
+    if (whence & AVSEEK_SIZE) return s.length;
     whence &= ~AVSEEK_FORCE;
     int64_t target = offset;
     if (whence == SEEK_CUR) target = in->getPosition() + offset;
-    else if (whence == SEEK_END) target = in->getTotalLength() + offset;
+    else if (whence == SEEK_END) target = s.length + offset;
     return in->setPosition (target) ? target : -1;
 }
 
@@ -83,6 +96,7 @@ std::string friendlyCodec (AVCodecID id, const char* fallback)
 struct Decoder::Impl
 {
     std::unique_ptr<juce::InputStream> input;
+    Source source;
     AVIOContext* io = nullptr;
     AVFormatContext* fmt = nullptr;
     AVCodecContext* codec = nullptr;
@@ -93,7 +107,8 @@ struct Decoder::Impl
     Info info;
 
     int outRate = 0, outChannels = 0;
-    // The swr's input, as last set up.
+    // The swr's input, as last set up: the frame's own layout, even one that doesn't name its
+    // channels (a plain WAV's), or each frame would look new, and lose what the last left in the swr.
     int swrInRate = 0, swrInFormat = -1;
     AVChannelLayout swrInLayout {};
 
@@ -130,14 +145,10 @@ struct Decoder::Impl
         const int r = swr_alloc_set_opts2 (&swr, &out, AV_SAMPLE_FMT_FLT, rate(), &in, (AVSampleFormat) f->format, f->sample_rate, 0, nullptr);
         av_channel_layout_uninit (&out);
         av_channel_layout_uninit (&swrInLayout);
-        av_channel_layout_copy (&swrInLayout, &in);
+        av_channel_layout_copy (&swrInLayout, &f->ch_layout);
         av_channel_layout_uninit (&in);
         if (r < 0 || ! swr) return false;
-        // The best resampler swr has; a music player has time for it.
-        av_opt_set_int (swr, "filter_size", 32, 0);
-        av_opt_set_int (swr, "phase_shift", 10, 0);
-        av_opt_set_int (swr, "linear_interp", 1, 0);
-        av_opt_set_double (swr, "cutoff", 0.97, 0);
+        bestResampling (swr);
         if (swr_init (swr) < 0) { swr_free (&swr); return false; }
         swrInRate = f->sample_rate;
         swrInFormat = f->format;
@@ -198,25 +209,27 @@ Decoder::~Decoder() = default;
 std::unique_ptr<Decoder> Decoder::open (std::unique_ptr<juce::InputStream> input, const juce::String& nameHint, juce::String& error)
 {
     quiet();
-    if (! input) { error = "it couldn't be opened"; return nullptr; }
+    if (! input) { error = "it can't be opened"; return nullptr; }
     auto d = std::make_unique<Impl>();
     d->input = std::move (input);
+    d->source.in = d->input.get();
+    d->source.length = d->input->getTotalLength();
     const int bufferSize = 64 * 1024;
     auto* buffer = static_cast<unsigned char*> (av_malloc (bufferSize));
-    d->io = avio_alloc_context (buffer, bufferSize, 0, d->input.get(), readPacket, nullptr, seekStream);
+    d->io = avio_alloc_context (buffer, bufferSize, 0, &d->source, readPacket, nullptr, seekStream);
     d->fmt = avformat_alloc_context();
     d->fmt->pb = d->io;
     d->fmt->flags |= AVFMT_FLAG_CUSTOM_IO;
     if (avformat_open_input (&d->fmt, nameHint.toRawUTF8(), nullptr, nullptr) < 0)
     {
         d->fmt = nullptr;   // freed by avformat_open_input on failure
-        error = "it isn't a kind of audio file the player knows";
+        error = "not an audio format the player can read";
         return nullptr;
     }
     avformat_find_stream_info (d->fmt, nullptr);
     const AVCodec* codec = nullptr;
     d->stream = av_find_best_stream (d->fmt, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
-    if (d->stream < 0 || ! codec) { error = "it has no sound the player can decode"; return nullptr; }
+    if (d->stream < 0 || ! codec) { error = "no sound the player can decode"; return nullptr; }
     auto* st = d->fmt->streams[d->stream];
     // Only the audio is read.
     for (unsigned k = 0; k < d->fmt->nb_streams; ++k)
@@ -225,7 +238,7 @@ std::unique_ptr<Decoder> Decoder::open (std::unique_ptr<juce::InputStream> input
     avcodec_parameters_to_context (d->codec, st->codecpar);
     d->codec->pkt_timebase = st->time_base;
     d->codec->thread_count = 1;
-    if (avcodec_open2 (d->codec, codec, nullptr) < 0) { error = "its decoder couldn't start"; return nullptr; }
+    if (avcodec_open2 (d->codec, codec, nullptr) < 0) { error = "the decoder can't start"; return nullptr; }
     d->packet = av_packet_alloc();
     d->frame = av_frame_alloc();
 
@@ -240,9 +253,9 @@ std::unique_ptr<Decoder> Decoder::open (std::unique_ptr<juce::InputStream> input
     if (st->duration != AV_NOPTS_VALUE && st->duration > 0) info.length = (double) st->duration * av_q2d (st->time_base);
     else if (d->fmt->duration != AV_NOPTS_VALUE && d->fmt->duration > 0) info.length = (double) d->fmt->duration / AV_TIME_BASE;
     int64_t br = st->codecpar->bit_rate > 0 ? st->codecpar->bit_rate : d->fmt->bit_rate;
-    if (br <= 0 && info.length > 0 && d->input->getTotalLength() > 0) br = (int64_t) (d->input->getTotalLength() * 8 / info.length);
+    if (br <= 0 && info.length > 0 && d->source.length > 0) br = (int64_t) (d->source.length * 8 / info.length);
     info.bitrate = (int) (br / 1000);
-    if (info.sampleRate <= 0 || info.channels <= 0) { error = "its sound has no rate or channels"; return nullptr; }
+    if (info.sampleRate <= 0 || info.channels <= 0) { error = "no sample rate or channels"; return nullptr; }
     return std::unique_ptr<Decoder> (new Decoder (std::move (d)));
 }
 
@@ -287,6 +300,10 @@ int Decoder::read (float* out, int frames)
         written += (int) n;
     }
     d.delivered += written;
+    // A file can hold what isn't a number (a broken export): silence, or it would stay in
+    // every filter and meter after it (0027).
+    for (size_t k = 0; k < (size_t) written * (size_t) ch; ++k)
+        if (! std::isfinite (out[k])) out[k] = 0.0f;
     return written;
 }
 
@@ -332,6 +349,8 @@ bool Decoder::seek (double seconds)
     d.delivered += d.discard;
     return true;
 }
+
+bool Decoder::failed() const { return impl->source.failed.load(); }
 
 double Decoder::position() const { return (double) impl->delivered / impl->rate(); }
 

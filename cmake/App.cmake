@@ -71,6 +71,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 # The engine and the window, shared by the app, its tests and the renderer.
 add_library(KPApp STATIC
     Source/App/PluginWindows.cpp
+    Source/Engine/KeptFile.cpp
     Source/Engine/Decoder.cpp
     Source/Engine/Encoder.cpp
     Source/Engine/Sources.cpp
@@ -84,6 +85,7 @@ add_library(KPApp STATIC
     Source/Engine/CdDrive.cpp
     Source/Engine/CdRom.cpp
     Source/App/Theme.cpp
+    Source/App/ThemeManager.cpp
     Source/App/Settings.cpp
     Source/App/Controller.cpp
     Source/App/Commands.cpp
@@ -176,8 +178,19 @@ target_link_libraries(KalibrePlayer PRIVATE
 # so a change can be seen from Linux (Kalibre's decision 0023).
 if(KP_BUILD_TESTS)
     juce_add_console_app(KPAppTests PRODUCT_NAME "Kalibre Player App Tests")
+    # The tests watched (0031) are for the player: other people's libraries are left as they come.
+    # (TagLib writes nothing from nowhere, a length of nought.)
+    # (Vorbis reads one past a table at the top frequency, and multiplies it by nought. JUCE builds Vorbis inside
+    # juce_audio_formats.cpp, .mm on a Mac; the others are files of their own.)
+    if(CMAKE_C_FLAGS MATCHES "sanitize=.*undefined")
+        file(GLOB _codecs "${juce_SOURCE_DIR}/modules/juce_audio_formats/*.c" "${juce_SOURCE_DIR}/modules/juce_audio_formats/*.cpp"
+                          "${juce_SOURCE_DIR}/modules/juce_audio_formats/*.mm")
+        set_source_files_properties(${_codecs} PROPERTIES COMPILE_OPTIONS "-fno-sanitize=undefined")
+        target_compile_options(tag PRIVATE -fno-sanitize=undefined)
+        target_compile_options(archive_static PRIVATE -fno-sanitize=undefined)
+    endif()
     target_sources(KPAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestFormats.cpp Tests/App/TestPlayer.cpp
-                                      Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp)
+                                      Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp Tests/App/TestFromKalibre.cpp Tests/App/TestThemeManager.cpp)
     target_include_directories(KPAppTests PRIVATE Tests)
     target_compile_definitions(KPAppTests PRIVATE JUCE_STANDALONE_APPLICATION=1 KP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(KPAppTests PRIVATE KPApp juce::juce_recommended_config_flags)

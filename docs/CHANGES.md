@@ -5,6 +5,55 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.5.0 (28 December 2026)
+
+Kalibre 1.1.0's themes, brought over.
+
+- Twenty themes in place of twelve, the same as Kalibre's; the earlier ones
+  are more unlike each other than they were, and Porcelain is gone (0032).
+- View > Theme Manager… shows each as a small picture. It takes the place of
+  View > Theme (0033).
+- The Theme Creator makes a theme of your own, from colours you pick. Its file
+  works in Kalibre too, and Kalibre's works here (0033).
+- What's chosen in a list, and what's playing, can be read in every theme.
+- Fixed: of two library folders added quickly, one could show no music until the
+  library was looked through again (0034).
+- Fixed: the transport's times, and warnings in the message line, were a little
+  hard to read in some themes.
+
+## 0.4.0 (27 December 2026)
+
+What Kalibre 1.0.0 learned, brought over.
+
+- Fixed: unplugging a drive with a library folder on it took its music out of
+  the library. Its tracks are kept now, out of sight, and come back with the
+  drive (0024).
+- Fixed: an oddly named file in an old .zip could end the player whenever it
+  saved. A save that fails (a full disk) is said now, and tried again (0025).
+- Fixed: a conversion or rip cut short by an unplugged drive or a full disk
+  was said to be done. It's refused now, says why, and leaves nothing half
+  made. Tags that can't be written are said too (0026).
+- Fixed: a broken sample in a file, or from a plug-in, silenced the equaliser
+  and stopped the loudness meter. The player passes over it, and names the
+  plug-in (0027).
+- Fixed: most WAVs lost a few samples ten times a second when their sample
+  rate wasn't the output's. Every change of sample rate is cleaner too: the
+  highest notes keep their level, and no false tones are added (0028).
+- The message line says when there's a newer version, with View Release…
+  Preferences > Appearance turns this off (0029).
+- Messages are shorter, and say what to do. "Look Through the Library Again"
+  is now Rescan Library (0030).
+- GitHub runs the tests with memory and threads watched as well (0031).
+
+## 0.3.4 (23 December 2026)
+
+- Fixed: importing an add-on from a damaged .zip, or one without a main.lua,
+  deleted the add-on of that name already installed. The new one is opened
+  beside it now, and takes its place only once it's known to be good.
+- Add-ons can no longer run other programs or load machine code (os.execute
+  and package.loadlib had been left in), nor take off their own time limit.
+  Reading and writing files works as before (0012).
+
 ## 0.3.3 (29 November 2026)
 
 - Fixed: a plug-in's window left open while the chain was changed (Remove,

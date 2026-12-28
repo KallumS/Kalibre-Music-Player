@@ -63,7 +63,7 @@ void MiniPlayer::paint (Graphics& g)
     g.setFont (theme::font (theme::bodyPoints, true));
     g.drawText (t ? String::fromUTF8 (tf::format ("%title%", *t).c_str()) : String ("Nothing Playing"),
                 text.removeFromTop (text.getHeight() / 2), Justification::bottomLeft, true);
-    g.setColour (theme::textSecondary);
+    g.setColour (theme::textOnRaised);
     g.setFont (theme::font (theme::smallPoints));
     g.drawText (t ? String::fromUTF8 (tf::format ("[%artist%][  \xc2\xb7  %album%]", *t).c_str()) : String ("Double-click for the full window"),
                 text, Justification::topLeft, true);

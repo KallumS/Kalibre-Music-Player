@@ -21,16 +21,25 @@ const String dots = String::fromUTF8 ("\xe2\x80\xa6");
 MessageLine::MessageLine (Controller& x) : c (x)
 {
     addChildComponent (stopJobs);
+    addChildComponent (viewRelease);
+    viewRelease.onClick = [this] { if (c.newRelease) URL (u8 (c.newRelease->page)).launchInDefaultBrowser(); };
     stopJobs.onClick = [this] { c.jobs.cancelAll(); c.say ("Stopped."); };
     c.addListener (this);
     startTimerHz (4);
 }
 MessageLine::~MessageLine() { c.removeListener (this); }
 
+void MessageLine::messageChanged()
+{
+    viewRelease.setVisible (showsRelease());
+    resized();
+    repaint();
+}
+
 void MessageLine::timerCallback()
 {
     const bool busy = ! c.jobs.running().empty();
-    if (stopJobs.isVisible() != busy) stopJobs.setVisible (busy);
+    if (stopJobs.isVisible() != busy) { stopJobs.setVisible (busy); resized(); }
     repaint();
 }
 
@@ -41,6 +50,7 @@ void MessageLine::paint (Graphics& g)
     g.drawHorizontalLine (getHeight() - 1, 0, (float) getWidth());
     auto r = getLocalBounds().reduced (theme::px (10), 0);
     if (stopJobs.isVisible()) r.removeFromRight (stopJobs.getWidth() + 8);
+    if (viewRelease.isVisible()) r.setRight (viewRelease.getX() - 8);
     // Work going on, on the right; the message on the left.
     String work;
     for (auto& j : c.jobs.running())
@@ -50,24 +60,31 @@ void MessageLine::paint (Graphics& g)
     g.setFont (theme::font (theme::smallPoints));
     if (work.isNotEmpty())
     {
-        g.setColour (theme::textSecondary);
+        g.setColour (theme::textOnRaised);
         const int w = jmin (r.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), work) + 12);
         g.drawText (work, r.removeFromRight (w), Justification::centredRight, true);
     }
-    g.setColour (c.messageImportant ? theme::warnText : theme::text);
+    g.setColour (c.messageImportant ? theme::warnOnRaised() : theme::text);
     g.setFont (theme::font (theme::bodyPoints));
-    g.drawText (c.messageText, r, Justification::centredLeft, true);
+    g.drawText (showsRelease() ? "Kalibre Player " + u8 (c.newRelease->version) + " is available." : c.messageText, r, Justification::centredLeft, true);
 }
 
 void MessageLine::resized()
 {
-    stopJobs.setBounds (getLocalBounds().removeFromRight (theme::px (70)).reduced (4, 3));
+    auto r = getLocalBounds();
+    stopJobs.setBounds (r.removeFromRight (theme::px (70)).reduced (4, 3));
+    if (! stopJobs.isVisible()) r = getLocalBounds();
+    viewRelease.setBounds (r.removeFromRight (viewRelease.idealWidth() + 8).reduced (4, 3));
 }
 
-void MessageLine::mouseDown (const MouseEvent&) { c.say ({}); }   // dismissed with a click
+void MessageLine::mouseDown (const MouseEvent&)    // dismissed with a click
+{
+    if (showsRelease()) c.newRelease.reset();
+    c.say ({});
+}
 
 //==============================================================================
-MainComponent::MainComponent (Controller& x) : ctx { x, commands }, c (x), messageLine (x), view (ctx), mini (ctx)
+MainComponent::MainComponent (Controller& x) : ctx { x, commands, {} }, c (x), messageLine (x), view (ctx), mini (ctx)
 {
     ui::setHost (this);
     commands.registerAllCommandsForTarget (this);
@@ -87,6 +104,7 @@ MainComponent::MainComponent (Controller& x) : ctx { x, commands }, c (x), messa
     auto saved = layout::fromJson (c.settings.get ("layout").toStdString());
     view.setLayout (saved ? *saved : layout::presets().front().root);
     view.onChanged = [this] { saveLayout(); };
+    ctx.themeChanged = [this] { view.setLayout (view.current()); };
     c.addListener (this);
     setSize (1280, 800);
 }
@@ -94,6 +112,7 @@ MainComponent::MainComponent (Controller& x) : ctx { x, commands }, c (x), messa
 MainComponent::~MainComponent()
 {
     c.removeListener (this);
+    ctx.themeChanged = nullptr;
     dialogs::closeAll();
     ui::setHost (nullptr);
    #if JUCE_MAC
@@ -158,7 +177,7 @@ void MainComponent::openFiles (const StringArray& paths, bool play)
     }
     const int before = (int) c.active().items.size();
     const int n = c.addFiles (c.playlists.active, files);
-    if (n == 0) { c.say ("Nothing there is music the player knows.", true); return; }
+    if (n == 0) { c.say ("No playable music found.", true); return; }
     if (play) c.playItem (c.playlists.active, before);
 }
 
@@ -291,15 +310,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                 presets.addItem (u8 (p.name), [this, root] { view.setLayout (root); saveLayout(); });
             }
             m.addSubMenu ("Layout", presets);
-            PopupMenu themes;
-            for (int k = 0; k < (int) theme::palettes().size(); ++k)
-                themes.addItem (theme::palettes()[(size_t) k].name, true, k == theme::currentPalette(), [this, k]
-                {
-                    theme::usePalette (k);
-                    c.settings.set ("theme", k);
-                    view.setLayout (view.current());
-                });
-            m.addSubMenu ("Theme", themes);
+            m.addCommandItem (cm, cmd::themeManager);
             m.addCommandItem (cm, cmd::textBigger);
             m.addCommandItem (cm, cmd::textSmaller);
             m.addSeparator();
@@ -382,7 +393,7 @@ bool MainComponent::perform (const InvocationInfo& info)
             return true;
         case cmd::newPlaylist: c.newPlaylist(); return true;
         case cmd::newAutoPlaylist:
-            ask ("New Autoplaylist", "A query: the playlist holds what it finds, and follows the library (Help > Search Queries).", "genre IS jazz", [this] (String q)
+            ask ("New Autoplaylist", "The playlist holds the tracks this query finds (Help > Search Queries).", "genre IS jazz", [this] (String q)
             {
                 const int p = c.newPlaylist (q);
                 c.playlists.lists[(size_t) p].query = q.toStdString();
@@ -401,7 +412,8 @@ bool MainComponent::perform (const InvocationInfo& info)
             chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this, active] (const FileChooser& fc)
             {
                 if (fc.getResult() == File()) return;
-                c.say (c.exportPlaylist (active, fc.getResult()) ? "Saved as " + fc.getResult().getFileName() + "." : String ("It couldn't be saved."));
+                const bool saved = c.exportPlaylist (active, fc.getResult());
+                c.say (saved ? "Saved as " + fc.getResult().getFileName() + "." : String ("Playlist not saved. Check the folder and its free space."), ! saved);
             });
             return true;
         case cmd::removePlaylist: c.removePlaylist (active); return true;
@@ -417,7 +429,7 @@ bool MainComponent::perform (const InvocationInfo& info)
             {
                 if (fc.getResult() == File()) return;
                 const auto e = c.importAddon (fc.getResult());
-                c.say (e.isEmpty() ? fc.getResult().getFileName() + " added. Its items are in the Add-ons menu." : "Not added: " + e + ".", e.isNotEmpty());
+                c.say (e.isEmpty() ? fc.getResult().getFileName() + " added. See the Add-ons menu." : "Not added: " + e + ".", e.isNotEmpty());
                 menuItemsChanged();
             });
             return true;
@@ -426,7 +438,7 @@ bool MainComponent::perform (const InvocationInfo& info)
         case cmd::ripCd:
         {
             auto discs = findAudioCds();
-            if (discs.empty()) { c.say ("There's no audio CD in the drive.", true); return true; }
+            if (discs.empty()) { c.say ("No audio CD in the drive.", true); return true; }
             if (info.commandID == cmd::ripCd) { dialogs::rip (ctx, discs.front()); return true; }
             const int p = c.newPlaylist (discs.front().name());
             c.addLocations (p, discs.front().tracks);
@@ -455,7 +467,7 @@ bool MainComponent::perform (const InvocationInfo& info)
         {
             const int n = Playlists::removeDuplicates (c.active());
             c.playlistEdited (active);
-            c.say (String (n) + (n == 1 ? " duplicate" : " duplicates") + " taken out.");
+            c.say (String (n) + (n == 1 ? " duplicate" : " duplicates") + " removed.");
             return true;
         }
         case cmd::removeDead:
@@ -464,7 +476,7 @@ bool MainComponent::perform (const InvocationInfo& info)
             for (int k = 0; k < (int) c.active().items.size(); ++k)
                 if (! sources::fileOf (c.active().items[(size_t) k]).existsAsFile()) dead.push_back (k);
             c.removeItems (active, dead);
-            c.say (String ((int) dead.size()) + " missing files taken out.");
+            c.say (String ((int) dead.size()) + (dead.size() == 1 ? " missing file" : " missing files") + " removed.");
             return true;
         }
         case cmd::sortByArtist: c.sortPlaylist (active, "%album artist%|%date%|%album%|%discnumber%|%tracknumber%", false); return true;
@@ -474,7 +486,7 @@ bool MainComponent::perform (const InvocationInfo& info)
         case cmd::sortRandom: c.shufflePlaylist (active); return true;
         case cmd::search:
             if (auto* lib = dynamic_cast<LibraryView*> (view.find ("library"))) lib->focusSearch();
-            else c.say ("The library isn't in the window: View > Edit Layout adds it.");
+            else c.say ("Library not in the window. Add it with View > Edit Layout.");
             return true;
         case cmd::properties: dialogs::tagEditor (ctx, chosen()); return true;
         case cmd::guessTags: dialogs::guessTags (ctx, chosen()); return true;
@@ -525,7 +537,7 @@ bool MainComponent::perform (const InvocationInfo& info)
 
         case cmd::editLayout:
             view.setEditing (! view.editing());
-            c.say (view.editing() ? "Editing the layout: click Change on any panel. " + ui::commandKey ("E") + " again when it's done." : String ("The layout is kept."));
+            c.say (view.editing() ? "Editing the layout. Click Change on a panel. " + ui::commandKey ("E") + " to finish." : String ("Layout saved."));
             commands.commandStatusChanged();
             return true;
         case cmd::miniPlayer: setMini (! miniMode); return true;
@@ -541,11 +553,12 @@ bool MainComponent::perform (const InvocationInfo& info)
             c.settings.set ("textSize", pick);
             view.setLayout (view.current());
             resized();
-            c.say ("Text at " + String (pick) + "%.");
+            c.say ("Text size: " + String (pick) + "%.");
             return true;
         }
         case cmd::keyboardShortcuts: dialogs::preferences (ctx, 3); return true;
         case cmd::addonManager: dialogs::addons (ctx); return true;
+        case cmd::themeManager: dialogs::themeManager (ctx); return true;
         case cmd::addonConsole:
         {
             if (view.find ("add-on console") == nullptr)

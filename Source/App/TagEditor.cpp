@@ -31,7 +31,7 @@ public:
                 : String ((int) tracks.size()) + " tracks";
             bool readOnly = false;
             for (auto& l : locations) readOnly = readOnly || ! tagio::canWrite (l);
-            if (readOnly) details << String::fromUTF8 ("\nSome are inside archives or can't be changed: their tags are only read.");
+            if (readOnly) details << String::fromUTF8 ("\nSome files are read-only. Their tags can't be changed.");
         }
         table.setModel (this);
         table.getHeader().addColumn ("Field", 1, 160);
@@ -47,7 +47,7 @@ public:
             if (r >= 0 && r < (int) rows.size()) { rows[(size_t) r].value = {}; rows[(size_t) r].removed = true; table.repaint(); }
         };
         number.setEnabled (locations.size() > 1);
-        number.onClick = [this] { autoNumber = true; ctx.c.say ("Track numbers are given 1 to " + String ((int) locations.size()) + " in the playlist's order when you click Apply."); };
+        number.onClick = [this] { autoNumber = true; ctx.c.say ("Track numbers: 1 to " + String ((int) locations.size()) + ", in playlist order. Click Apply to write them."); };
         apply.onClick = [this] { save(); };
         cancel.onClick = [this] { if (auto* w = findParentComponentOfClass<DocumentWindow>()) w->closeButtonPressed(); };
     }
@@ -91,7 +91,7 @@ private:
     int getNumRows() override { return (int) rows.size(); }
     void paintRowBackground (Graphics& g, int row, int, int, bool selected) override
     {
-        if (selected) g.fillAll (theme::raised.brighter (0.15f));
+        if (selected) g.fillAll (theme::chosenRow());
         else if (row % 2) g.fillAll (theme::lane);
     }
     void paintCell (Graphics& g, int row, int col, int w, int h, bool) override
@@ -154,7 +154,7 @@ private:
         }
         ctx.c.tracksChanged (locations);
         if (failed.isEmpty()) ctx.c.say ("Tags written to " + String (written) + (written == 1 ? " file." : " files."));
-        else ctx.c.say ("Tags written to " + String (written) + " files; not to " + failed.joinIntoString ("; ") + ".", true);
+        else ctx.c.say ("Tags written to " + String (written) + (written == 1 ? " file" : " files") + ". Not written: " + failed.joinIntoString ("; ") + ".", true);
         if (auto* w = findParentComponentOfClass<DocumentWindow>()) w->closeButtonPressed();
     }
 };
@@ -211,7 +211,7 @@ private:
         {
             auto g = tagging::guessFromPath (pattern.getText().toStdString(), locations[k]);
             out << u8 (location::fileName (locations[k])) << "\n    ";
-            if (! g) { out << "(doesn't fit the pattern)\n"; continue; }
+            if (! g) { out << "(no match)\n"; continue; }
             ++fits;
             StringArray parts;
             for (auto& [f, v] : *g) parts.add (u8 (f) + ": " + u8 (v.front()));
@@ -243,14 +243,14 @@ private:
 
 void tagEditor (Context& ctx, const std::vector<std::string>& locations)
 {
-    if (locations.empty()) { ctx.c.say ("Choose tracks in the playlist first."); return; }
+    if (locations.empty()) { ctx.c.say ("No tracks selected. Select some in the playlist first."); return; }
     open (locations.size() == 1 ? String ("Tags: ") + u8 (location::fileName (locations.front())) : "Tags: " + String ((int) locations.size()) + " Tracks",
           std::make_unique<TagEditor> (ctx, locations), 640, 560);
 }
 
 void guessTags (Context& ctx, const std::vector<std::string>& locations)
 {
-    if (locations.empty()) { ctx.c.say ("Choose tracks in the playlist first."); return; }
+    if (locations.empty()) { ctx.c.say ("No tracks selected. Select some in the playlist first."); return; }
     open ("Tags from File Names", std::make_unique<GuessTags> (ctx, locations), 640, 480);
 }
 

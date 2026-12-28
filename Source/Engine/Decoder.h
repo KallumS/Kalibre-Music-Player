@@ -48,6 +48,9 @@ public:
 
     // Interleaved samples; returns the frames written, fewer only at the end (0: the end).
     int read (float* interleaved, int frames);
+    // Whether reading the file failed before its end (a drive unplugged, a damaged disc):
+    // read() then ends early, and what was read isn't the whole of it (0026).
+    bool failed() const;
     // To a time in seconds, exactly (decoding from the key frame before it).
     bool seek (double seconds);
     // Seconds of output read so far, from the start of the file.

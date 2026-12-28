@@ -120,14 +120,14 @@ struct LibraryView::Column : public Component, private ListBoxModel
     void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
     {
         if (row < 0 || row >= (int) values.size()) return;
-        if (selected) g.fillAll (theme::raised.brighter (0.15f));
+        if (selected) g.fillAll (theme::chosenRow());
         auto& v = values[(size_t) row];
         g.setFont (theme::font (theme::bodyPoints, row == 0));
         g.setColour (theme::text);
         const auto plural = field.contains ("%") ? String ("Values") : fieldTitle (field) + "s";
         const auto label = row == 0 ? "All (" + String (values.size() - 1) + " " + plural + ")" : u8 (v.value);
         g.drawText (label, 8, 0, w - 56, h, Justification::centredLeft, true);
-        g.setColour (theme::textSecondary);
+        g.setColour (selected ? theme::text : theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (String (v.count), w - 52, 0, 44, h, Justification::centredRight);
     }
@@ -198,11 +198,12 @@ void LibraryView::setSearch (const String& s) { searchField.setText (s, false); 
 void LibraryView::paint (Graphics& g)
 {
     paintPanel (g, *this);
-    if (ctx.c.library.size() == 0 && ! ctx.c.scanning())
+    if (ctx.c.library.shown() == 0 && ! ctx.c.scanning())
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText ("The library is empty. Add a folder of music, and the library watches it: what's added there appears here.",
+        g.drawFittedText (ctx.c.library.size() == 0 ? "Library empty. Add a folder of music. Files added to it later appear here."
+                                                    : "Library folders not available. Connect the drive they're on.",
                           getLocalBounds().reduced (16).withTrimmedTop (theme::px (110)), Justification::centredTop, 4);
     }
 }
@@ -250,9 +251,9 @@ void LibraryView::refilter (int from)
         facetColumns[(size_t) k]->fill (tracks);
     }
     auto locs = chosenLocations();
-    count.setText (String ((int) locs.size()) + " of " + String ((int) ctx.c.library.size()) + " tracks", dontSendNotification);
+    count.setText (String ((int) locs.size()) + " of " + String ((int) ctx.c.library.shown()) + " tracks", dontSendNotification);
     // Shown in the Library Selection playlist, as it's chosen.
-    if (ctx.c.library.size() > 0 && ctx.c.settings.getBool ("librarySendsSelection", true))
+    if (ctx.c.library.shown() > 0 && ctx.c.settings.getBool ("librarySendsSelection", true))
     {
         const int p = ctx.c.librarySelectionPlaylist();
         auto& list = ctx.c.playlists.lists[(size_t) p];

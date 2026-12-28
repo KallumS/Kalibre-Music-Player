@@ -58,9 +58,10 @@ public:
         heading (g, getLocalBounds().reduced (12).removeFromTop (theme::px (22)), "Folders the library watches");
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        String status = String ((int) ctx.c.library.size()) + " tracks.";
+        String status = String ((int) ctx.c.library.shown()) + " tracks.";
+        if (const auto kept = ctx.c.library.size() - ctx.c.library.shown(); kept > 0) status << " " << (int) kept << " in folders not available.";
         if (ctx.c.scanStatus.isNotEmpty()) status << " " << ctx.c.scanStatus;
-        g.drawText (status, getLocalBounds().reduced (12).removeFromBottom (theme::px (60)).removeFromTop (theme::px (22)), Justification::centredLeft);
+        g.drawText (status, getLocalBounds().reduced (12).removeFromBottom (theme::px (50)).removeFromTop (theme::px (24)), Justification::centredLeft);
     }
     void resized() override
     {
@@ -77,16 +78,27 @@ public:
 private:
     Context& ctx;
     ListBox list;
-    theme::HouseButton add { String::fromUTF8 ("Add a Folder\xe2\x80\xa6") }, remove { "Remove" }, again { "Look Through Again" };
-    ToggleButton sends { "Choosing in the library fills the Library Selection playlist" };
+    theme::HouseButton add { String::fromUTF8 ("Add a Folder\xe2\x80\xa6") }, remove { "Remove" }, again { "Rescan" };
+    ToggleButton sends { "Fill the Library Selection playlist from the library" };
     std::unique_ptr<FileChooser> chooser;
     int getNumRows() override { return (int) ctx.c.library.folders.size(); }
     void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
     {
-        if (selected) g.fillAll (theme::raised);
+        if (selected) g.fillAll (theme::chosenRow());
         g.setColour (theme::text);
         g.setFont (theme::font());
-        if (row >= 0 && row < getNumRows()) g.drawText (u8 (ctx.c.library.folders[(size_t) row]), 8, 0, w - 16, h, Justification::centredLeft, true);
+        if (row < 0 || row >= getNumRows()) return;
+        const auto& folder = ctx.c.library.folders[(size_t) row];
+        const auto& gone = ctx.c.library.away;
+        const bool isAway = std::find (gone.begin(), gone.end(), folder) != gone.end();
+        auto r = Rectangle<int> (0, 0, w, h).reduced (8, 0);
+        if (isAway)   // said at the right, where a long path can't push it out
+        {
+            g.setColour (theme::textSecondary);
+            g.drawText ("Not available", r.removeFromRight (theme::px (100)), Justification::centredRight, true);
+            r.removeFromRight (8);
+        }
+        g.drawText (u8 (folder), r, Justification::centredLeft, true);
     }
     void libraryChanged() override { list.updateContent(); repaint(); }
     void messageChanged() override { repaint(); }
@@ -174,7 +186,7 @@ private:
     AudioDeviceSelectorComponent device;
     ComboBox mode;
     Slider withTags, withoutTags, crossfade;
-    ToggleButton clip { "Turn down a track whose peak would clip" }, scan { "Measure tracks without ReplayGain as they're queued" };
+    ToggleButton clip { "Prevent clipping" }, scan { "Measure queued tracks without ReplayGain" };
 };
 
 //==============================================================================
@@ -209,7 +221,7 @@ public:
                 });
             }
             if (sub.getNumItems() > 0) m.addSubMenu (maker.isEmpty() ? String ("Others") : maker, sub);
-            if (m.getNumItems() == 0) m.addItem ("No effects yet: scan for plug-ins above", false, false, [] {});
+            if (m.getNumItems() == 0) m.addItem ("No effects. Scan for plug-ins first.", false, false, [] {});
             m.showMenuAsync (PopupMenu::Options().withTargetComponent (&add));
         };
         remove.onClick = [this] { change ([this] (int r) { ctx.c.plugins.slots.erase (ctx.c.plugins.slots.begin() + r); }); };
@@ -223,7 +235,7 @@ public:
     {
         g.fillAll (theme::ground);
         auto r = getLocalBounds().reduced (12);
-        heading (g, r.removeFromTop (theme::px (22)), "The chain: the sound passes through these, top to bottom, after the equaliser");
+        heading (g, r.removeFromTop (theme::px (22)), "Effects, in order, after the equaliser");
         r.removeFromTop (getHeight() / 2 - theme::px (30));
         heading (g, r.removeFromTop (theme::px (22)), "Plug-ins found (AU and VST3 effects)");
     }
@@ -251,7 +263,7 @@ private:
     void applyChain()
     {
         const auto e = ctx.c.plugins.apply (ctx.c.player);
-        if (e.isNotEmpty()) ctx.c.say ("Plug-ins: " + e, true);
+        if (e.isNotEmpty()) ctx.c.say (e, true);
         chain.updateContent();
         chain.repaint();
     }
@@ -274,7 +286,7 @@ private:
     {
         if (row < 0 || row >= getNumRows()) return;
         auto& s = ctx.c.plugins.slots[(size_t) row];
-        if (selected) g.fillAll (theme::raised);
+        if (selected) g.fillAll (theme::chosenRow());
         g.setColour (s.bypassed ? theme::textSecondary : theme::text);
         g.setFont (theme::font());
         g.drawText (String (row + 1) + ".  " + s.description.name + "  (" + s.description.manufacturerName + ")" + (s.bypassed ? "  bypassed" : ""),
@@ -289,14 +301,7 @@ class AppearancePage : public Component
 public:
     explicit AppearancePage (Context& x) : ctx (x)
     {
-        int id = 1;
-        for (auto& p : theme::palettes()) themes.addItem (p.name, id++);
-        themes.setSelectedId (theme::currentPalette() + 1, dontSendNotification);
-        themes.onChange = [this]
-        {
-            theme::usePalette (themes.getSelectedId() - 1);
-            ctx.c.settings.set ("theme", themes.getSelectedId() - 1);
-        };
+        themes.onClick = [this] { dialogs::themeManager (ctx); };
         for (int s : theme::textSizes()) sizes.addItem (String (s) + "%", s);
         sizes.setSelectedId (roundToInt (theme::scale() * 100), dontSendNotification);
         sizes.onChange = [this]
@@ -304,36 +309,48 @@ public:
             ctx.c.settings.set ("textSize", sizes.getSelectedId());
             theme::setScale (sizes.getSelectedId() / 100.0f);
             if (auto* w = TopLevelWindow::getActiveTopLevelWindow()) w->repaint();
-            ctx.c.say ("The new text size is used everywhere once the window is laid out again (View > Edit Layout twice, or reopen the player).");
+            ctx.c.say ("Text size changed. Reopen the player to apply it everywhere.");
         };
+        newer.setToggleState (ctx.c.settings.getBool ("askAboutUpdates", true), dontSendNotification);
+        newer.onClick = [this] { ctx.c.settings.set ("askAboutUpdates", newer.getToggleState()); };
         addAndMakeVisible (themes);
         addAndMakeVisible (sizes);
+        addAndMakeVisible (newer);
     }
     void paint (Graphics& g) override
     {
         g.fillAll (theme::ground);
         auto r = getLocalBounds().reduced (12);
         heading (g, r.removeFromTop (theme::px (22)), "Theme");
-        r.removeFromTop (theme::px (40));
+        g.setColour (theme::text);
+        g.setFont (theme::font());
+        g.drawText (String::fromUTF8 (theme::palettes()[(size_t) theme::currentPalette()].name),
+                    r.removeFromTop (theme::px (40)).withTrimmedLeft (themes.getRight()).withHeight (theme::px (32)), Justification::centredLeft, true);
         heading (g, r.removeFromTop (theme::px (22)), "Text size");
         r.removeFromTop (theme::px (40));
+        heading (g, r.removeFromTop (theme::px (22)), "Updates");
+        r.removeFromTop (theme::px (44));
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawFittedText ("The window's panels are rearranged with View > Edit Layout, and View > Layout has ready-made layouts.",
+        g.drawFittedText ("To rearrange the panels, use View > Edit Layout or View > Layout.",
                           r.removeFromTop (theme::px (40)), Justification::topLeft, 2);
     }
     void resized() override
     {
         auto r = getLocalBounds().reduced (12);
         r.removeFromTop (theme::px (24));
-        themes.setBounds (r.removeFromTop (theme::px (30)).removeFromLeft (theme::px (240)));
+        themes.setBounds (r.removeFromTop (theme::px (30)).removeFromLeft (themes.idealWidth()));
         r.removeFromTop (theme::px (34));
         sizes.setBounds (r.removeFromTop (theme::px (30)).removeFromLeft (theme::px (120)));
+        r.removeFromTop (theme::px (32));
+        newer.setBounds (r.removeFromTop (theme::px (30)));
     }
 
 private:
     Context& ctx;
-    ComboBox themes, sizes;
+    theme::HouseButton themes { String::fromUTF8 ("Theme Manager\xe2\x80\xa6"), "Every theme, and making one of your own." };
+    ComboBox sizes;
+    ToggleButton newer { "Check for a new version at start" };
 };
 
 class ShortcutsPage : public Component

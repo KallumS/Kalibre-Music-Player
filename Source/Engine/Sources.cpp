@@ -29,10 +29,17 @@ bool openArchive (Reader& r, const juce::File& file, juce::String& error)
    #endif
     if (! opened)
     {
-        error = archive_error_string (r.a) ? juce::String (archive_error_string (r.a)) : juce::String ("it couldn't be opened");
+        error = archive_error_string (r.a) ? juce::String (archive_error_string (r.a)) : juce::String ("it can't be opened");
         return false;
     }
     return true;
+}
+
+std::string fromWestern (const std::string& s)
+{
+    juce::String out;
+    for (const unsigned char c : s) out += (juce::juce_wchar) c;
+    return out.toStdString();
 }
 
 // A raw (gzip) archive's one entry is called "data": named after the archive, without ".gz".
@@ -41,6 +48,10 @@ std::string entryName (archive_entry* e, const juce::File& file)
     const char* p = archive_entry_pathname_utf8 (e);
     if (! p) p = archive_entry_pathname (e);
     std::string name = p ? p : "";
+    // An old zip's names are in its maker's letters: read as Western ones, so
+    // every name in the player is UTF-8 (0025).
+    if (! juce::CharPointer_UTF8::isValidString (name.c_str(), (int) name.size()))
+        name = fromWestern (name);
     if (name.empty() || name == "data")
     {
         auto n = file.getFileName();
@@ -87,14 +98,14 @@ bool extract (const juce::File& file, const std::string& entry, juce::MemoryBloc
             if (n == 0) return true;
             if (n < 0)
             {
-                error = archive_error_string (r.a) ? juce::String (archive_error_string (r.a)) : juce::String ("it couldn't be read");
+                error = archive_error_string (r.a) ? juce::String (archive_error_string (r.a)) : juce::String ("it can't be read");
                 return false;
             }
             out.append (buffer, (size_t) n);
-            if (out.getSize() > (size_t) 2 * 1024 * 1024 * 1024u) { error = "it's too big to play from inside an archive"; return false; }
+            if (out.getSize() > (size_t) 2 * 1024 * 1024 * 1024u) { error = "too big to play from an archive"; return false; }
         }
     }
-    error = "it isn't in the archive any more";
+    error = "no longer in the archive";
     return false;
 }
 
@@ -105,14 +116,14 @@ std::unique_ptr<juce::InputStream> open (const std::string& l, juce::String& err
     {
         juce::MemoryBlock data;
         const juce::File archiveFile (juce::String::fromUTF8 (parts->first.c_str()));
-        if (! archiveFile.existsAsFile()) { error = "the archive isn't there"; return nullptr; }
+        if (! archiveFile.existsAsFile()) { error = "archive not found"; return nullptr; }
         if (! extract (archiveFile, parts->second, data, error)) return nullptr;
         return std::make_unique<juce::MemoryInputStream> (std::move (data));
     }
     const juce::File f (juce::String::fromUTF8 (l.c_str()));
-    if (! f.existsAsFile()) { error = "the file isn't there"; return nullptr; }
+    if (! f.existsAsFile()) { error = "file not found"; return nullptr; }
     auto in = std::make_unique<juce::FileInputStream> (f);
-    if (in->failedToOpen()) { error = "the file couldn't be opened"; return nullptr; }
+    if (in->failedToOpen()) { error = "the file can't be opened"; return nullptr; }
     return in;
 }
 

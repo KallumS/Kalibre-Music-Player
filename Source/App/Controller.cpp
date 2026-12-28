@@ -1,5 +1,6 @@
 #include "PluginWindows.h"
 #include "Controller.h"
+#include "KeptFile.h"
 #include "Sources.h"
 #include "TagIO.h"
 #include "TitleFormat.h"
@@ -25,13 +26,29 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
     {
         for (auto& t : b.found)
         {
+            if (! library.isWatched (t.location)) continue;   // its folder was removed while it was read (0034)
             if (t.added == 0) t.added = juce::Time::currentTimeMillis();
             outside.erase (t.location);
             library.put (std::move (t));
         }
-        for (auto& g : b.gone) library.remove (g);
+        // A folder that isn't there keeps its tracks, unseen, until it's back (0024).
+        bool changed = false;
+        auto& away = library.away;
+        for (auto& f : b.here) changed = std::erase (away, f) > 0 || changed;
+        juce::StringArray left;
+        for (auto& f : b.away)
+            if (std::find (away.begin(), away.end(), f) == away.end() && std::find (library.folders.begin(), library.folders.end(), f) != library.folders.end())
+            {
+                away.push_back (f);
+                left.add (str (f));
+            }
+        if (! left.isEmpty() && ! (messageImportant && messageText.isNotEmpty()))
+            say ("Library folder not available: " + left.joinIntoString (", ") + ". Its tracks return when it does.");
+        std::erase_if (b.gone, [this] (const std::string& l) { return library.isAway (l); });
+        library.remove (b.gone);
+        changed = changed || ! left.isEmpty();
         scanStatus = b.status;
-        if (! b.found.empty() || ! b.gone.empty()) { dirty = true; refreshAutoPlaylists(); listeners.call ([] (Listener& l) { l.libraryChanged(); }); }
+        if (changed || ! b.found.empty() || ! b.gone.empty()) { dirty = true; refreshAutoPlaylists(); listeners.call ([] (Listener& l) { l.libraryChanged(); }); }
         if (b.finished)
         {
             scanStatus = {};
@@ -45,18 +62,16 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
     {
         auto saved = settings.getXml ("audio");
         const auto error = devices.initialise (0, 2, saved.get(), true);
-        if (error.isNotEmpty()) say ("The audio device didn't start: " + error + " Choose one in Preferences > Playback.", true);
+        if (error.isNotEmpty()) say ("Audio device not started: " + error + " Choose another in Preferences > Playback.", true);
         devices.addAudioCallback (&player);
     }
     else player.prepareForTest (48000, 512);
     plugins.beforeNewChain = [] { pluginwindows::closeAll(); };   // 0022
     if (! plugins.slots.empty())
-        if (auto e = plugins.apply (player); e.isNotEmpty()) say ("Plug-ins: " + e, true);
+        if (auto e = plugins.apply (player); e.isNotEmpty()) say (e, true);
 
-    juce::StringArray folders;
-    for (auto& f : library.folders) folders.add (str (f));
-    watcher.watch (folders);
-    if (withAudio && ! folders.isEmpty()) rescan();   // what changed while the player was closed
+    watchFolders();
+    if (withAudio && ! library.folders.empty()) rescan();   // what changed while the player was closed
 
     addons = std::make_unique<addons::Host> (*this);
     if (withAudio) loadAddons();
@@ -67,6 +82,7 @@ Controller::~Controller()
 {
     pluginwindows::closeAll();   // before the plug-ins go with the player (0022)
     quitting = true;
+    *alive = false;
     stopTimer();
     if (addons) addons->fire ("shutdown");
     saveAll();
@@ -100,8 +116,8 @@ void Controller::loadState()
 
 void Controller::saveAll()
 {
-    settings.store ("Library.json", str (library.toJson()));
-    settings.store ("Playlists.json", str (playlists.toJson()));
+    bool kept = settings.store ("Library.json", str (library.toJson()));
+    kept = settings.store ("Playlists.json", str (playlists.toJson())) && kept;
     settings.set ("order", (int) order);
     settings.set ("volume", (double) player.volumeDb.load());
     settings.set ("rgMode", (int) replayGain.mode);
@@ -117,8 +133,12 @@ void Controller::saveAll()
     auto chain = plugins.toXml();
     settings.setXml ("plugins", chain.get());
     if (auto audio = devices.createStateXml()) settings.setXml ("audio", audio.get());
-    settings.save();
-    dirty = false;
+    kept = settings.save() && kept;
+    // Tried again every minute until it works; said the first time (0025).
+    dirty = ! kept;
+    if (! kept && ! saveFailed)
+        say ("Library and settings not saved. Check the free space and permissions of " + settings.folder().getFullPathName() + ".", true);
+    saveFailed = ! kept;
 }
 
 //==============================================================================
@@ -382,7 +402,7 @@ void Controller::handle (const Player::Event& e)
             listeners.call ([] (Listener& l) { l.playbackChanged(); });
             break;
         case K::failed:
-            say ("Couldn't play " + str (location::fileName (e.location)) + ": " + str (e.error) + ".", true);
+            say ("Can't play " + str (location::fileName (e.location)) + ": " + str (e.error) + ".", true);
             break;
     }
 }
@@ -391,12 +411,55 @@ void Controller::timerCallback()
 {
     for (auto& e : player.poll()) handle (e);
     player.takeRetiredChain();   // a chain the audio thread let go of goes here
+    tellBrokenPlugins();
+    if (++awayCountdown >= 20 * 5) { awayCountdown = 0; lookForAway(); }
     if (addons) addons->tick (nowSeconds() - startedAt);
     if (++saveCountdown >= 20 * 60)
     {
         saveCountdown = 0;
         if (dirty) saveAll();
     }
+}
+
+void Controller::tellBrokenPlugins()
+{
+    auto* chain = player.chain();
+    if (! chain) return;
+    const auto now = chain->broken.load() & ~chain->told;
+    if (now == 0) return;
+    chain->told |= now;
+    juce::StringArray names;
+    for (size_t k = 0; k < chain->plugins.size() && k < 64; ++k)
+        if ((now >> k) & 1) names.add (chain->plugins[k]->getName());
+    say ("Plug-in output not valid: " + names.joinIntoString (", ") + ". Skipped until it recovers.", true);
+}
+
+//==============================================================================
+// Updates.
+
+void Controller::askAboutUpdates()
+{
+    if (! settings.getBool ("askAboutUpdates", true)) return;
+    juce::Thread::launch ([this, a = alive]
+    {
+        int status = 0;
+        auto stream = juce::URL (updates::address()).createInputStream (
+            juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
+                .withExtraHeaders ("User-Agent: KalibrePlayer/" KP_VERSION "\r\nAccept: application/vnd.github+json")
+                .withConnectionTimeoutMs (15000)
+                .withStatusCode (&status));
+        if (! stream || status != 200) return;
+        const auto answer = stream->readEntireStreamAsString();
+        juce::MessageManager::callAsync ([this, a, answer] { if (*a) heardAboutUpdates (answer); });
+    });
+}
+
+void Controller::heardAboutUpdates (const juce::String& answer)
+{
+    const auto r = updates::read (std8 (answer));
+    if (! r || ! updates::newer (r->version, KP_VERSION)) return;
+    newRelease = r;
+    listeners.call ([] (Listener& l) { l.messageChanged(); });
 }
 
 //==============================================================================
@@ -588,7 +651,7 @@ bool Controller::exportPlaylist (int p, const juce::File& f)
     std::vector<std::string> titles;
     std::vector<double> lengths;
     for (auto& l : list->items) { auto& t = track (l); titles.push_back (tf::format ("[%artist% - ]%title%", t)); lengths.push_back (t.length); }
-    return f.replaceWithText (str (writeM3u (list->items, titles, lengths)), false, false, "\n");
+    return replaceText (f, str (writeM3u (list->items, titles, lengths)));
 }
 
 bool Controller::importPlaylist (const juce::File& f)
@@ -615,14 +678,40 @@ std::vector<std::string> Controller::selectedLocations()
 //==============================================================================
 // The library.
 
+void Controller::watchFolders()
+{
+    juce::StringArray all;
+    for (auto& x : library.folders) all.add (str (x));
+    watcher.watch (all);
+}
+
+// Folders that were away, looked at now and then on a thread of its own (a sleeping drive
+// or a server can take seconds to say); one that's back is watched and looked through.
+void Controller::lookForAway()
+{
+    if (library.away.empty() || scanner.busy() || askingAway->exchange (true)) return;
+    const bool started = juce::Thread::launch ([this, a = alive, asking = askingAway, folders = library.away]
+    {
+        juce::StringArray back;
+        for (auto& f : folders) if (! LibraryScanner::isAway (str (f))) back.add (str (f));
+        *asking = false;
+        if (back.isEmpty()) return;
+        juce::MessageManager::callAsync ([this, a, back]
+        {
+            if (! *a || scanner.busy()) return;   // a scan going: found again a moment later
+            watchFolders();
+            rescan (back);
+        });
+    });
+    if (! started) *askingAway = false;
+}
+
 void Controller::addFolder (const juce::File& f)
 {
     const auto path = std8 (f.getFullPathName());
     if (std::find (library.folders.begin(), library.folders.end(), path) != library.folders.end()) { rescan ({ f.getFullPathName() }); return; }
     library.folders.push_back (path);
-    juce::StringArray all;
-    for (auto& x : library.folders) all.add (str (x));
-    watcher.watch (all);
+    watchFolders();
     dirty = true;
     rescan ({ f.getFullPathName() });
     listeners.call ([] (Listener& l) { l.libraryChanged(); });
@@ -632,10 +721,9 @@ void Controller::removeFolder (const juce::String& folder)
 {
     auto& fs = library.folders;
     fs.erase (std::remove (fs.begin(), fs.end(), std8 (folder)), fs.end());
+    std::erase (library.away, std8 (folder));
     library.removeUnder (std8 (folder));
-    juce::StringArray all;
-    for (auto& x : library.folders) all.add (str (x));
-    watcher.watch (all);
+    watchFolders();
     dirty = true;
     refreshAutoPlaylists();
     listeners.call ([] (Listener& l) { l.libraryChanged(); });
@@ -646,10 +734,12 @@ void Controller::rescan (const juce::StringArray& foldersIn)
     juce::StringArray folders = foldersIn;
     if (folders.isEmpty()) for (auto& f : library.folders) folders.add (str (f));
     if (folders.isEmpty()) return;
-    // A scan already going looks at every folder it was given and these too.
+    // A scan already going is stopped, and what it had left is looked through with these (0034).
+    for (auto& f : scanner.stop())
+        if (std::find (library.folders.begin(), library.folders.end(), std8 (f)) != library.folders.end()) folders.addIfNotAlreadyThere (f);
     std::unordered_map<std::string, LibraryScanner::Known> known;
     for (auto& t : library.tracks()) known[t.location] = { t.modified, t.fileSize };
-    scanStatus = juce::String::fromUTF8 ("Looking through the library\xe2\x80\xa6");
+    scanStatus = juce::String::fromUTF8 ("Scanning the library\xe2\x80\xa6");
     scanner.scan (folders, std::move (known));
     listeners.call ([] (Listener& l) { l.messageChanged(); });
 }
@@ -803,34 +893,40 @@ juce::String Controller::importAddon (const juce::File& f)
     dir.createDirectory();
     if (f.hasFileExtension ("lua"))
     {
-        if (! f.copyFileTo (dir.getChildFile (f.getFileName()))) return "it couldn't be copied";
+        if (! f.copyFileTo (dir.getChildFile (f.getFileName()))) return "it can't be copied";
     }
     else if (f.isDirectory())
     {
-        if (! f.getChildFile ("main.lua").existsAsFile()) return "a folder add-on needs a main.lua";
-        if (! f.copyDirectoryTo (dir.getChildFile (f.getFileName()))) return "it couldn't be copied";
+        if (! f.getChildFile ("main.lua").existsAsFile()) return "no main.lua in the folder";
+        if (! f.copyDirectoryTo (dir.getChildFile (f.getFileName()))) return "it can't be copied";
     }
     else if (f.hasFileExtension ("zip"))
     {
+        // Opened beside the one installed, which stays until the new one is known to be good.
+        const auto opened = dir.getChildFile (".import-" + juce::String (juce::Random::getSystemRandom().nextInt (0x7fffffff)));
+        const auto giveUp = [&opened] (const char* why) { opened.deleteRecursively(); return juce::String (why); };
         juce::ZipFile zip (f);
-        const auto target = dir.getChildFile (f.getFileNameWithoutExtension());
-        target.deleteRecursively();
-        if (zip.uncompressTo (target).failed()) return "the zip couldn't be opened";
+        if (zip.getNumEntries() == 0 || zip.uncompressTo (opened).failed()) return giveUp ("the .zip can't be opened");
         // A zip of a folder: that folder's main.lua.
-        if (! target.getChildFile ("main.lua").existsAsFile())
+        auto fresh = opened;
+        if (! fresh.getChildFile ("main.lua").existsAsFile())
         {
-            auto inner = target.findChildFiles (juce::File::findDirectories, false);
-            if (inner.size() == 1 && inner[0].getChildFile ("main.lua").existsAsFile())
-            {
-                auto tmp = dir.getChildFile (".import-" + juce::String (juce::Random::getSystemRandom().nextInt()));
-                inner[0].moveFileTo (tmp);
-                target.deleteRecursively();
-                tmp.moveFileTo (target);
-            }
-            else { target.deleteRecursively(); return "the zip has no main.lua"; }
+            const auto inner = opened.findChildFiles (juce::File::findDirectories, false);
+            if (inner.size() != 1 || ! inner[0].getChildFile ("main.lua").existsAsFile()) return giveUp ("no main.lua in the .zip");
+            fresh = inner[0];
         }
+        const auto target = dir.getChildFile (f.getFileNameWithoutExtension());
+        const auto old = opened.getSiblingFile (opened.getFileName() + "-old");
+        if (target.exists() && ! target.moveFileTo (old)) return giveUp ("the installed one is in use");
+        if (! fresh.moveFileTo (target))
+        {
+            old.moveFileTo (target);
+            return giveUp ("it can't be copied");
+        }
+        old.deleteRecursively();
+        opened.deleteRecursively();
     }
-    else return "an add-on is a .lua file, a folder with main.lua, or a .zip of one";
+    else return "not a .lua file, a folder with a main.lua, or a .zip of one";
     loadAddons();
     return {};
 }

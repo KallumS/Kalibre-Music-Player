@@ -27,3 +27,14 @@ One record per choice, by number. Code comments cite them: "(decision 0014)".
 | 0021 | [An icon of its own, of Kalibre's family](0021-icon.md) |
 | 0022 | [A plug-in's window closes before the plug-in goes](0022-plug-in-windows-close-first.md) |
 | 0023 | [Very quiet numbers, and X's errors on Linux (from Kalibre)](0023-quiet-numbers-and-x-errors.md) |
+| 0024 | [A drive that's away keeps its tracks (from Kalibre)](0024-a-drive-thats-away.md) |
+| 0025 | [Saves that fail are said, and odd names don't stop one (from Kalibre)](0025-saves-that-fail-are-said.md) |
+| 0026 | [A conversion is whole, or it isn't made (from Kalibre)](0026-conversions-whole-or-not-at-all.md) |
+| 0027 | [Sound that isn't numbers (from Kalibre)](0027-sound-that-isnt-numbers.md) |
+| 0028 | [Changing sample rate (from Kalibre)](0028-changing-sample-rate.md) |
+| 0029 | [A newer version, said (from Kalibre)](0029-a-newer-version-said.md) |
+| 0030 | [Messages short and impersonal (from Kalibre)](0030-messages-short-and-impersonal.md) |
+| 0031 | [Tests with the compiler watching (from Kalibre)](0031-tests-with-the-compiler-watching.md) |
+| 0032 | [Kalibre's twenty themes](0032-twenty-one-themes.md) |
+| 0033 | [The Theme Manager and Theme Creator (from Kalibre)](0033-theme-manager.md) |
+| 0034 | [No folder forgotten between scans](0034-no-folder-forgotten.md) |

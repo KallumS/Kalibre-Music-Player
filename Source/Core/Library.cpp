@@ -5,10 +5,26 @@
 
 #include <algorithm>
 #include <map>
+#include <unordered_set>
 
 namespace kp
 {
 using json = nlohmann::json;
+
+namespace
+{
+// Whether a track is somewhere in a folder (its file, or the archive it's in).
+bool under (const std::string& loc, std::string_view folder)
+{
+    while (! folder.empty() && (folder.back() == '/' || folder.back() == '\\')) folder.remove_suffix (1);
+    const auto c = location::container (loc);
+    return c.size() > folder.size() && c.compare (0, folder.size(), folder) == 0 && (c[folder.size()] == '/' || c[folder.size()] == '\\');
+}
+
+// As text. What isn't UTF-8 (an old file's name or tag) is kept as the replacement
+// character: the library is saved whatever it holds (0025).
+std::string text (const json& j) { return j.dump (-1, ' ', false, json::error_handler_t::replace); }
+} // namespace
 
 const Track* Library::find (const std::string& l) const
 {
@@ -41,16 +57,36 @@ bool Library::remove (const std::string& l)
     return true;
 }
 
-int Library::removeUnder (const std::string& folderIn)
+int Library::remove (const std::vector<std::string>& gone)
 {
-    std::string folder = folderIn;
-    while (! folder.empty() && (folder.back() == '/' || folder.back() == '\\')) folder.pop_back();
+    const std::unordered_set<std::string> those (gone.begin(), gone.end());
     const auto before = all.size();
-    all.erase (std::remove_if (all.begin(), all.end(), [&] (const Track& t)
-    {
-        const auto c = location::container (t.location);
-        return c.size() > folder.size() && c.compare (0, folder.size(), folder) == 0 && (c[folder.size()] == '/' || c[folder.size()] == '\\');
-    }), all.end());
+    all.erase (std::remove_if (all.begin(), all.end(), [&] (const Track& t) { return those.count (t.location) > 0; }), all.end());
+    const int removed = (int) (before - all.size());
+    if (removed > 0) { reindex(); ++rev; }
+    return removed;
+}
+
+bool Library::isAway (const std::string& l) const
+{
+    return std::any_of (away.begin(), away.end(), [&l] (const std::string& f) { return under (l, f); });
+}
+
+bool Library::isWatched (const std::string& l) const
+{
+    return std::any_of (folders.begin(), folders.end(), [&l] (const std::string& f) { return under (l, f); });
+}
+
+size_t Library::shown() const
+{
+    if (away.empty()) return all.size();
+    return (size_t) std::count_if (all.begin(), all.end(), [this] (const Track& t) { return ! isAway (t.location); });
+}
+
+int Library::removeUnder (const std::string& folder)
+{
+    const auto before = all.size();
+    all.erase (std::remove_if (all.begin(), all.end(), [&] (const Track& t) { return under (t.location, folder); }), all.end());
     const int removed = (int) (before - all.size());
     if (removed > 0) { reindex(); ++rev; }
     return removed;
@@ -90,7 +126,7 @@ std::vector<size_t> Library::search (const Query& q, const std::string& defaultS
 {
     std::vector<size_t> out;
     for (size_t k = 0; k < all.size(); ++k)
-        if (q.matches (all[k])) out.push_back (k);
+        if ((away.empty() || ! isAway (all[k].location)) && q.matches (all[k])) out.push_back (k);
     const auto& pattern = q.sortPattern().empty() ? defaultSort : q.sortPattern();
     if (! pattern.empty()) sortByPattern (out, all, pattern, q.sortDescending());
     return out;
@@ -140,7 +176,7 @@ bool fromJ (const json& j, Track& t)
 }
 } // namespace
 
-std::string trackToJson (const Track& t) { return toJ (t).dump(); }
+std::string trackToJson (const Track& t) { return text (toJ (t)); }
 
 bool trackFromJson (const std::string& s, Track& t)
 {
@@ -153,19 +189,23 @@ std::string Library::toJson() const
     json j;
     j["version"] = 1;
     j["folders"] = folders;
+    if (! away.empty()) j["away"] = away;
     json list = json::array();
     for (auto& t : all) list.push_back (toJ (t));
     j["tracks"] = std::move (list);
-    return j.dump();
+    return text (j);
 }
 
 bool Library::fromJson (const std::string& s)
 {
     auto j = json::parse (s, nullptr, false);
     if (j.is_discarded() || ! j.is_object()) return false;
-    folders.clear();
-    if (auto it = j.find ("folders"); it != j.end() && it->is_array())
-        for (auto& f : *it) if (f.is_string()) folders.push_back (f.get<std::string>());
+    for (auto [key, list] : { std::pair { "folders", &folders }, std::pair { "away", &away } })
+    {
+        list->clear();
+        if (auto it = j.find (key); it != j.end() && it->is_array())
+            for (auto& f : *it) if (f.is_string()) list->push_back (f.get<std::string>());
+    }
     all.clear();
     if (auto it = j.find ("tracks"); it != j.end() && it->is_array())
         for (auto& x : *it)

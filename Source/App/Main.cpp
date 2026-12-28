@@ -4,6 +4,7 @@
 #include "FilePanels.h"
 #include "MainComponent.h"
 #include "MediaKeys.h"
+#include "ThemeManager.h"
 
 namespace kp
 {
@@ -85,7 +86,7 @@ public:
         LookAndFeel::setDefaultLookAndFeel (&look);
         tips = std::make_unique<TooltipWindow> (nullptr, 600);
         controller = std::make_unique<Controller>();
-        theme::usePalette (controller->settings.getInt ("theme", 0));
+        useKeptTheme (controller->settings);
         theme::setScale (controller->settings.getInt ("textSize", 100) / 100.0f);
         window = std::make_unique<MainWindow> (*controller);
         ui::placeFilePanelsAtTop();
@@ -96,7 +97,8 @@ public:
         media::install (*controller);
         keepXErrorsQuiet();   // Linux: an X error noted, never the end of the player (0023)
         if (controller->library.size() == 0 && controller->library.folders.empty())
-            controller->say ("Welcome. Add a folder of music to the library (the library panel's Add a Folder), or drop files on the playlist.");
+            controller->say ("Add a folder of music to the library, or drop files on the playlist.");
+        controller->askAboutUpdates();
         anotherInstanceStarted (commandLine);
     }
 

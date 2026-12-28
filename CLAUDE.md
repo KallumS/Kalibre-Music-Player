@@ -19,9 +19,11 @@ KalibrePlayer-macOS); Windows' `.zip` and Linux's `.tar.gz` come from the same r
 
 ## Where it was left
 
-0.3.3 in `main` (pull request #4, 29 November): plug-in windows closed before
-their plug-ins go, from Kalibre's fixes. The guide's pictures were drawn again
-from 0.3.3 afterwards, at 2x. What needs trying by hand, and what isn't done,
+0.5.0 on the branch `claude/from-kalibre-1.0` (28 December): Kalibre 1.1.0's
+themes, Theme Manager and Theme Creator (0032, 0033), and no library folder
+forgotten between scans (0034), on top of 0.4.0, what
+Kalibre 1.0.0 learned (0024 to 0031), and 0.3.4 (pull request #7, whose changes are in #8's).
+The guide's pictures are from 0.3.3, at 2x (Preferences and Add-ons from 0.4.0). What needs trying by hand, and what isn't done,
 is in `docs/FEATURES.md` and the last session's record; the first
 conversation, whole, is in `docs/sessions/2026-11-25-chat-history.md`. At the
 end of a session, add its record to `docs/sessions/`.
