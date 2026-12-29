@@ -13,8 +13,8 @@ a song could also be converted over itself, and its original lost.
 
 - Every name is worked out before any is begun (`planConversion`). The first
   keeps a name that's shared; the others have a number: "Intro (2)". The
-  Convert window says so. Capitals and ways of writing an accent don't make
-  names different, for most disks don't tell them apart.
+  Convert window says so. Capitals don't make names different, for most disks
+  don't tell them apart. On a Mac, nor do the two ways of writing an accent.
 - A name that's one of the originals isn't made, whatever is chosen.
 - Each unfinished file has a name nothing else has.
 - A file being replaced stays until the new one is whole, and is replaced in

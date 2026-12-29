@@ -31,8 +31,15 @@ juce::File convertTarget (const Track& t, const ConvertOptions& o)
 
 namespace
 {
-// Two names a disk may take for one: most don't tell capitals apart, nor the two ways to write an accent.
-juce::String asOneName (const juce::File& f) { return f.getFullPathName().convertToPrecomposedUnicode().toLowerCase(); }
+// Two names a disk may take for one: most don't tell capitals apart, and a Mac's nor the two ways to write an accent.
+juce::String asOneName (const juce::File& f)
+{
+   #if JUCE_MAC
+    return f.getFullPathName().convertToPrecomposedUnicode().toLowerCase();
+   #else
+    return f.getFullPathName().toLowerCase();
+   #endif
+}
 
 // The file on disk a track is read from; none for a CD's.
 juce::File originalOf (const Track& t)

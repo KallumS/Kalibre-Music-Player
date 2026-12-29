@@ -48,13 +48,20 @@ struct Listening
         const auto name = juce::File (juce::String::fromUTF8 (t->location.c_str())).getFileNameWithoutExtension();
         if (! heard.endsWith (name)) heard += name;
     }
+    // Given up on when no sound comes for so long, not when it takes long: GitHub's Macs play these slower than they'd be heard.
     bool until (std::function<bool()> done, int ms = 20000)
     {
-        const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+        const auto start = juce::Time::getMillisecondCounter();
+        auto last = start;
         while (! done())
         {
-            if (juce::Time::getMillisecondCounter() > end) return false;
-            if (c.player.bufferedFrames() >= 512 || c.player.bufferedFrames() > 0) c.player.renderForTest (l.data(), r.data(), 512);
+            const auto now = juce::Time::getMillisecondCounter();
+            if (now - last > (juce::uint32) ms || now - start > 180000) return false;
+            if (c.player.bufferedFrames() > 0)
+            {
+                c.player.renderForTest (l.data(), r.data(), 512);
+                last = now;
+            }
             juce::MessageManager::getInstance()->runDispatchLoopUntil (2);
             note();
         }
@@ -337,8 +344,12 @@ TEST ("converting (0036): songs that would share a name are each given their own
     CHECK_EQ (names[0], juce::String ("Intro"));
     CHECK_EQ (names[1], juce::String ("INTRO (3)"));    // not (2): that's another's own
     CHECK_EQ (names[2], juce::String ("Intro (2)"));
-    CHECK (names[5].endsWith (" (2)"));
+   #if JUCE_MAC
+    CHECK (names[5].endsWith (" (2)"));     // one name to a Mac's disk, two to the others'
     CHECK_EQ (plan.numbered, 2);
+   #else
+    CHECK_EQ (plan.numbered, 1);
+   #endif
     CHECK (std::count (plan.overOriginal.begin(), plan.overOriginal.end(), true) == 0);
     // All made, whole, every one.
     Jobs jobs;
