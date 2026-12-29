@@ -4,7 +4,7 @@
 
 Kalibre Player plays, organises, tags and converts your music, on an Apple
 silicon Mac, Windows or Linux. This guide covers every part of it, as of
-version 0.5.0. Its icon is Kalibre's K on a blue tile, with level bars down
+version 0.5.1. Its icon is Kalibre's K on a blue tile, with level bars down
 its side.
 
 The keys are written as a Mac has them. **On Windows and Linux, Command is
@@ -105,7 +105,8 @@ front.jpg beside it.
 - **The media keys** on your keyboard (Mac and Windows), AirPods and the Mac's
   Control Centre also play, pause and skip.
 - **Q** (Edit > Play Next) queues the chosen tracks to play straight after
-  this one. The playlist's first column numbers them.
+  this one, in turn. The playlist's first column numbers them until they're
+  heard. They stay queued if the playlist changes.
 - **The order** (the transport's menu, or Playback > Order):
 
   | Order | What plays next |
@@ -117,7 +118,8 @@ front.jpg beside it.
   | Shuffle Albums | A random album, its tracks in their own order |
   | Random | Any track, at random |
 
-- **Playback > Stop After This Track** and **Play a Random Track**.
+- **Playback > Stop After This Track** stops when the song you're hearing
+  ends, then turns itself off. **Play a Random Track** plays any.
 - Tracks follow one another **without a gap** (a live album plays as one),
   unless you set a crossfade ([section 11](#11-sound-equaliser-crossfade-plug-ins-output)).
 
@@ -201,7 +203,7 @@ the chosen tracks.
 - **Number the Tracks** gives them 1, 2, 3… in the playlist's order, with
   the total.
 - **Apply** writes the tags. Files inside archives can be read but not
-  changed.
+  changed. If a file's format can't hold a field, the message line says so.
 
 **Tags from File Names** (Edit menu) reads tags from the files' names with a
 pattern such as `%tracknumber% - %artist% - %title%`, or with folders:
@@ -241,7 +243,10 @@ is taken away.
   Opus (64 to 320 kb/s); Ogg Vorbis (quality 0 to 10).
 - **Folder**, and **File Names**: a pattern, as for moving files.
 - **Apply ReplayGain to the Sound** levels the files themselves (and leaves
-  the ReplayGain tags out). **Replace Files Already There** overwrites.
+  the ReplayGain tags out). **Replace Files Already There** overwrites, but
+  never the song being converted.
+- Songs whose names come out the same are given a number: "Intro (2)". The
+  window says how many before you start.
 - Tags and covers go with the files. It uses every core; the message line
   shows how far it's got, with **Stop**.
 - A file that can't be read to its end, or written whole (a drive unplugged,
@@ -453,8 +458,20 @@ Your library, playlists, settings, layout, keys, plug-in chain and add-ons:
 | Linux | ~/.config/Kalibre Player |
 
 Library.json is the library, Playlists.json the playlists, Settings.xml the
-rest, Plug-ins.xml the plug-ins found, and Add-ons the add-ons. Copy the
-folder to keep a backup.
+rest, Plug-ins.xml the plug-ins found, and Add-ons the add-ons.
+
+**Backups** holds copies the player makes by itself: the first of each day, for
+seven days, and the save before the last. If a file is damaged, the newest good
+copy is used, and the damaged one is put in Backups too.
+
+- **To go back to a day yourself**: quit the player, copy
+  "Playlists 2026-12-29.json" (say) out of Backups, and name it Playlists.json.
+  Library.json and Settings.xml work the same way.
+- **To keep a backup elsewhere**, or **move to another computer**: quit the
+  player and copy the whole folder. Your playlists find the music if it's in
+  the same place there; if not, add its folder in Preferences > Library, and
+  make the playlists again. Your music isn't in this folder: copy that too.
+- **To start afresh**: quit the player and move the whole folder away.
 
 ## 19. When something's wrong
 
@@ -462,6 +479,9 @@ folder to keep a backup.
 |---|---|
 | No sound | Preferences > Playback: choose the output device and click Test. Check the volume (the transport's slider, and Mute). |
 | "Can't play …" in the message line | The file is missing, or damaged, or not audio. Edit > Remove Missing Files clears missing ones from a playlist. |
+| "… stopped before its end" | The rest of the file couldn't be read, most often because its drive was unplugged. The next song plays. |
+| "… was damaged. The copy from … is used instead" | The player went back to its newest good copy. Check your playlists: changes made since that copy aren't in it ([section 18](#18-where-things-are-kept)). |
+| "Fields the format can't hold" | The other tags were written. Those fields can't be kept in that kind of file. |
 | The Mac says it can't be opened | Right-click Kalibre Player > Open, then Open (the first time only). |
 | Windows says it protected your PC | More info > Run anyway (the first time only). |
 | A plug-in crashed the player | Start it again: the chain is kept, so remove that plug-in in Preferences > Plug-ins. A plug-in that crashed while scanning is skipped next time. |

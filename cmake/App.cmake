@@ -190,7 +190,7 @@ if(KP_BUILD_TESTS)
         target_compile_options(archive_static PRIVATE -fno-sanitize=undefined)
     endif()
     target_sources(KPAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestFormats.cpp Tests/App/TestPlayer.cpp
-                                      Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp Tests/App/TestFromKalibre.cpp Tests/App/TestThemeManager.cpp)
+                                      Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp Tests/App/TestFromKalibre.cpp Tests/App/TestThemeManager.cpp Tests/App/TestReliability.cpp)
     target_include_directories(KPAppTests PRIVATE Tests)
     target_compile_definitions(KPAppTests PRIVATE JUCE_STANDALONE_APPLICATION=1 KP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(KPAppTests PRIVATE KPApp juce::juce_recommended_config_flags)

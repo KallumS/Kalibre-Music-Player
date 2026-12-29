@@ -2,7 +2,10 @@
 // a folder and a pattern for the files' names, then a job on every core.
 #include "Dialogs.h"
 #include "Jobs.h"
+#include "TagIO.h"
 #include "TitleFormat.h"
+
+#include <set>
 
 namespace kp::dialogs
 {
@@ -132,30 +135,43 @@ private:
 void runConversion (Context& ctx, std::vector<Track> tracks, ConvertOptions o, const String& title)
 {
     auto made = std::make_shared<std::vector<std::string>> (tracks.size());
+    auto lost = std::make_shared<std::vector<StringArray>> (tracks.size());
+    auto plan = std::make_shared<ConvertPlan> (planConversion (tracks, o));   // each its own name (0036)
     auto shared = std::make_shared<std::vector<Track>> (std::move (tracks));
     ctx.c.jobs.run (title, (int) shared->size(),
-        [shared, o, made] (int i, Job& job)
+        [shared, o, made, lost, plan] (int i, Job& job)
         {
             File out;
             String error;
-            if (convert ((*shared)[(size_t) i], o, out, error, &job.cancelled)) (*made)[(size_t) i] = out.getFullPathName().toStdString();
+            auto mine = o;
+            mine.target = plan->targets[(size_t) i];
+            const bool ok = ! plan->overOriginal[(size_t) i];
+            if (! ok) error = "it would replace an original";
+            if (ok && convert ((*shared)[(size_t) i], mine, out, error, &job.cancelled, &(*lost)[(size_t) i])) (*made)[(size_t) i] = out.getFullPathName().toStdString();
             else if (error != "stopped") job.addError (String::fromUTF8 (location::fileName ((*shared)[(size_t) i].location).c_str()) + ": " + error);
         },
-        [&ctl = ctx.c, made, title, o] (Job& job)
+        [&ctl = ctx.c, shared, made, lost, title, o] (Job& job)
         {
             int n = 0;
             for (auto& m : *made) n += m.empty() ? 0 : 1;
             auto errors = job.errorsSoFar();
-            if (errors.isEmpty()) ctl.say (title + ": " + String (n) + (n == 1 ? " file" : " files") + " saved in " + o.folder.getFullPathName() + ".");
-            else ctl.say (title + ": " + String (n) + " saved, " + String (errors.size()) + " failed: " + errors.joinIntoString ("; "), true);
+            StringArray partly;   // made, but without some of its tags
+            for (size_t k = 0; k < made->size(); ++k)
+                if (! (*made)[k].empty() && ! (*lost)[k].isEmpty()) partly.add (u8 (location::fileName ((*shared)[k].location)) + " (" + (*lost)[k].joinIntoString (", ") + ")");
+            const auto without = partly.isEmpty() ? String() : " The format can't hold some tags: " + tagio::few (partly) + ".";
+            if (errors.isEmpty()) ctl.say (title + ": " + String (n) + (n == 1 ? " file" : " files") + " saved in " + o.folder.getFullPathName() + "." + without, ! partly.isEmpty());
+            else ctl.say (title + ": " + String (n) + " saved, " + String (errors.size()) + " failed: " + tagio::few (errors) + "." + without, true);
         });
 }
 
 class ConvertDialog : public Component
 {
 public:
-    ConvertDialog (Context& x, std::vector<std::string> locs) : ctx (x), locations (std::move (locs)), options (x.c)
+    ConvertDialog (Context& x, std::vector<std::string> locs) : ctx (x), options (x.c)
     {
+        // A song that's in the playlist twice is converted once.
+        std::set<std::string> seen;
+        for (auto& l : locs) if (seen.insert (l).second) locations.push_back (l);
         options.onChange = [this] { preview(); };
         addAndMakeVisible (options);
         list.setMultiLine (true);
@@ -197,9 +213,15 @@ private:
     {
         auto o = options.options();
         String out;
+        std::vector<Track> tracks;
+        for (auto& l : locations) tracks.push_back (ctx.c.track (l));
+        const auto plan = planConversion (tracks, o);
+        const int over = (int) std::count (plan.overOriginal.begin(), plan.overOriginal.end(), true);
         out << String ((int) locations.size()) << " tracks to " << u8 (o.encode.describe()) << ":\n";
+        if (plan.numbered > 0) out << String (plan.numbered) << (plan.numbered == 1 ? " file name is" : " file names are") << " the same as another's, so a number is added.\n";
+        if (over > 0) out << String (over) << (over == 1 ? " file" : " files") << " would replace an original and won't be made. Choose another folder or file names.\n";
         for (size_t k = 0; k < locations.size() && k < 100; ++k)
-            out << convertTarget (ctx.c.track (locations[k]), o).getRelativePathFrom (o.folder) << "\n";
+            out << plan.targets[k].getRelativePathFrom (o.folder) << (plan.overOriginal[k] ? "  (would replace an original)" : "") << "\n";
         list.setText (out, false);
     }
 };

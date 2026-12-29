@@ -47,12 +47,15 @@ public:
     // Starts playing an item now (what was playing stops).
     void play (const Item&);
     // What comes after the item that last asked (Event::wantsNext); nothing ends playback after it.
+    // Asked again before then, the newer answer takes the older one's place.
     void setNext (std::optional<Item>);
+    // Nothing follows this one (the one heard), even if what does is already being read (0035).
+    void endAfter (std::int64_t token);
     void stop();
     void pause (bool);
     bool isPaused() const { return paused.load(); }
     bool isPlaying() const;   // something is loaded (paused or not)
-    void seek (double seconds);
+    void seek (double seconds);   // one that can't be done says so (Event::cantSeek), and the sound goes on
     // A gain learned after the item was queued.
     void setGain (std::int64_t token, double gain);
 
@@ -63,7 +66,9 @@ public:
 
     struct Event
     {
-        enum class Kind { started, wantsNext, ended, failed } kind;
+        // failed: it can't be opened. cutShort: its reading stopped partway (its drive gone); what
+        // follows it plays, as at an end (0038).
+        enum class Kind { started, wantsNext, ended, failed, cutShort, cantSeek } kind;
         std::int64_t token = 0;
         std::string location, error;
     };
@@ -101,7 +106,7 @@ private:
     // Commands to the decoding thread.
     struct Command
     {
-        enum class Kind { play, next, clearNext, stop, seek, gain, rate } kind;
+        enum class Kind { play, next, clearNext, endAfter, stop, seek, gain, rate } kind;
         Item item;
         double seconds = 0;
     };
@@ -116,6 +121,7 @@ private:
         std::unique_ptr<Decoder> decoder;
         double gain = 1.0, targetGain = 1.0;
         double length = 0;
+        bool toldCutShort = false;
     };
     std::unique_ptr<Slot> now, after;
     std::optional<Item> nextItem;
@@ -159,6 +165,8 @@ private:
     bool openSlot (const Item&, std::unique_ptr<Slot>&);
     void flush();
     void handle (const Command&);
+    void goOnWith (const Item&);            // after the end was reached, but before it's heard
+    void tellIfCutShort (Slot&);
     int decode (float* out, int frames);    // interleaved stereo
     void addSegment (const Slot&, std::int64_t at, double startSeconds);
     void process (float* l, float* r, int frames);

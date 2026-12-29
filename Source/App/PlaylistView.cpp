@@ -180,7 +180,7 @@ void PlaylistView::paintCell (Graphics& g, int row, int column, int w, int h, bo
         if (playingRow) mark = String::fromUTF8 (ctx.c.paused() ? "\xe2\x80\x96" : "\xe2\x96\xb6");
         else
             for (size_t q = 0; q < ctx.c.upNext.size(); ++q)
-                if (ctx.c.upNext[q] == std::make_pair (ctx.c.playlists.active, row)) mark = String ((int) q + 1);
+                if (mark.isEmpty() && ctx.c.upNext[q].playlist == ctx.c.playlists.active && ctx.c.upNext[q].index == row) mark = String ((int) q + 1);
         // The accent where it can be seen: a light theme's can be nearly as light as the list.
         g.setColour (! playingRow ? theme::textSecondary : theme::contrast (theme::accent, theme::roll) >= 3.0 ? theme::accent : theme::text);
         g.setFont (theme::font (theme::smallPoints, true));

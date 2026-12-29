@@ -75,7 +75,9 @@ public:
     static int removeDuplicates (Playlist&);
 
     std::string toJson() const;
-    bool fromJson (const std::string&);
+    // False, with nothing changed, if it isn't playlists at all. What's damaged within them is
+    // passed over and counted in `damaged`; the rest is read (0037).
+    bool fromJson (const std::string&, int* damaged = nullptr);
 };
 
 // Playlist files: M3U (and M3U8) written and read; PLS read.

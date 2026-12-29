@@ -81,11 +81,20 @@ public:
     int playingIndex() const { return nowIndex; }
     Order order = Order::normal;
     void setOrder (Order);
+    // Stops once the track heard is over, then is off again (0035).
     bool stopAfterCurrent = false;
+    void setStopAfterCurrent (bool);
     void setVolume (double db);
     double volume() const { return player.volumeDb.load(); }
-    // Queue: tracks to play next, before the playlist's own order.
-    std::deque<std::pair<int, int>> upNext;     // playlist, index
+    // Queue: tracks to play next, before the playlist's own order. Each stays here until it's
+    // heard, or can't be; the player is only ever told of the first (0035).
+    struct Queued
+    {
+        int playlist, index;        // where it is now; the index is -1 once it's taken out of its playlist
+        std::string location;
+        std::int64_t id;            // the queue's own name for it: the same track can be in it twice
+    };
+    std::deque<Queued> upNext;
     void addToQueue (int playlist, int index);
 
     rg::Settings replayGain;
@@ -179,7 +188,7 @@ private:
     Navigator navigator;
     int nowIndex = -1;
     std::int64_t nextToken = 1;
-    struct Placed { int playlist, index; std::string location; };
+    struct Placed { int playlist, index; std::string location; std::int64_t queued = 0; };   // queued: its id in upNext, if it came from there
     std::unordered_map<std::int64_t, Placed> tokens;
     std::unordered_map<std::string, double> measuredGain;   // dB, scanned on the fly
     std::set<std::string> measuring;
@@ -198,13 +207,25 @@ private:
 
     void timerCallback() override;
     void handle (const Player::Event&);
-    std::optional<std::pair<int, int>> after (int playlist, int index, bool manual);
-    Player::Item itemFor (int playlist, int index);
+    // What follows a place in a playlist: the first in the queue but `passing` (the one that's asking), or as the order says.
+    std::optional<Placed> after (int playlist, int index, bool manual, std::int64_t passing = 0);
+    Player::Item itemFor (const Placed&);
+    void begin (const Placed&);
+    void prepareNext();               // tells the player what follows the track it last asked about
+    std::int64_t asking = 0;          // that track's token
+    void leaveQueue (std::int64_t id);
+    std::int64_t nextQueued = 1;
+    void cantPlay (const Player::Event&);
+    int failures = 0;                 // tracks in a row that couldn't be played, and what was said of the first
+    double failedAt = -1000;
+    juce::String firstFailure;
+    std::int64_t sinceStop = 0;       // tokens before this were made ready before the last stop
     double gainFor (const Track&);
     void measureLater (const Track&, std::int64_t token);
     std::vector<std::string> albumKeys (const Playlist&);
     void notifyPlaylists();
     void loadState();
+    juce::String loadNote;   // what was damaged as the player started (0037)
     void applyAudioSettings();
     void expand (const juce::File&, std::vector<std::string>&, int depth = 0);
 };

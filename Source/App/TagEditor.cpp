@@ -137,8 +137,7 @@ private:
             if (r.added || renamed || r.value != r.originalValue)
                 changes.push_back ({ r.field.toStdString(), r.value.toStdString(), renamed ? r.originalField.toStdString() : std::string() });
         }
-        int written = 0;
-        StringArray failed;
+        tagio::Report report;
         for (size_t k = 0; k < locations.size(); ++k)
         {
             Tags tags = ctx.c.track (locations[k]).tags;
@@ -148,13 +147,10 @@ private:
                 tags["tracknumber"] = { std::to_string (k + 1) };
                 tags["totaltracks"] = { std::to_string (locations.size()) };
             }
-            String error;
-            if (tagio::write (locations[k], tags, error)) ++written;
-            else failed.add (u8 (location::fileName (locations[k])) + ": " + error);
+            report.write (locations[k], tags);
         }
         ctx.c.tracksChanged (locations);
-        if (failed.isEmpty()) ctx.c.say ("Tags written to " + String (written) + (written == 1 ? " file." : " files."));
-        else ctx.c.say ("Tags written to " + String (written) + (written == 1 ? " file" : " files") + ". Not written: " + failed.joinIntoString ("; ") + ".", true);
+        ctx.c.say (report.message ("Tags written to"), report.troubled());
         if (auto* w = findParentComponentOfClass<DocumentWindow>()) w->closeButtonPressed();
     }
 };
@@ -224,18 +220,17 @@ private:
     void save()
     {
         ctx.c.settings.set ("guessPattern", pattern.getText());
-        int written = 0;
+        tagio::Report report;
         for (auto& l : locations)
         {
             auto g = tagging::guessFromPath (pattern.getText().toStdString(), l);
-            if (! g) continue;
+            if (! g) { report.failed.add (u8 (location::fileName (l)) + ": its name doesn't fit the pattern"); continue; }
             Tags tags = ctx.c.track (l).tags;
             for (auto& [f, v] : *g) tags[f] = v;
-            String error;
-            if (tagio::write (l, tags, error)) ++written;
+            report.write (l, tags);
         }
         ctx.c.tracksChanged (locations);
-        ctx.c.say ("Tags from file names written to " + String (written) + " files.");
+        ctx.c.say (report.message ("Tags from file names written to"), report.troubled());
         if (auto* w = findParentComponentOfClass<DocumentWindow>()) w->closeButtonPressed();
     }
 };

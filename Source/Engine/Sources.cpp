@@ -109,8 +109,11 @@ bool extract (const juce::File& file, const std::string& entry, juce::MemoryBloc
     return false;
 }
 
+std::function<std::unique_ptr<juce::InputStream> (const std::string&)> openForTest;
+
 std::unique_ptr<juce::InputStream> open (const std::string& l, juce::String& error)
 {
+    if (openForTest) if (auto in = openForTest (l)) return in;
     if (cdrom::isLocation (l)) return cdrom::openLocation (l, error);
     if (auto parts = location::split (l))
     {

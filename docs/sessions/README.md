@@ -11,6 +11,7 @@ one first.
 | [29 November 2026](2026-11-29-from-kalibres-fixes.md) | What Kalibre learned, brought over: plug-in windows closed first, quiet numbers, X's errors (0.3.3) |
 | [27 December 2026](2026-12-27-from-kalibre-1.0.md) | What Kalibre 1.0.0 learned: drives that are away, saves, conversions, broken sound, sample rates, a newer version said (0.4.0) |
 | [28 December 2026](2026-12-28-themes-from-kalibre-1.1.md) | Kalibre 1.1.0's themes, Theme Manager and Theme Creator (0.5.0) |
+| [29 December 2026](2026-12-29-a-review.md) | A review's findings mended: the queue, conversions, damaged files, tags, playing (0.5.1) |
 
 **The first conversation, whole**: [2026-11-25-chat-history.md](2026-11-25-chat-history.md):
 every message from 25 to 29 November and what was done, ending with the

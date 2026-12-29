@@ -11,6 +11,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -20,6 +21,9 @@ namespace kp::sources
 
 // A stream of the location's bytes, or nothing (with why).
 std::unique_ptr<juce::InputStream> open (const std::string& location, juce::String& error);
+
+// For the tests: asked first; a stream it gives is read in place of the file (one whose drive goes, say).
+extern std::function<std::unique_ptr<juce::InputStream> (const std::string& location)> openForTest;
 
 struct Entry
 {

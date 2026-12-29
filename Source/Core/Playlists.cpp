@@ -1,7 +1,6 @@
 #include "Playlists.h"
+#include "SafeJson.h"
 #include "Track.h"
-
-#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -93,7 +92,8 @@ int Navigator::next (Order o, int current, int count, const std::vector<std::str
         case Order::shuffleAlbums:
         {
             if (orderCount != count || madeFor != o || order.empty()) { shuffle (o, count, albums, current); history.clear(); }
-            if (current >= 0) { history.push_back (current); if (history.size() > 10000) history.erase (history.begin()); }
+            // Asked again of the same track (the queue or the order changed), it's in there already.
+            if (current >= 0 && (history.empty() || history.back() != current)) { history.push_back (current); if (history.size() > 10000) history.erase (history.begin()); }
             int at = placeOf (current);
             if (at < 0) return order.front();
             if (at + 1 < (int) order.size()) return order[(size_t) at + 1];
@@ -213,22 +213,28 @@ std::string Playlists::toJson() const
     return j.dump (-1, ' ', false, json::error_handler_t::replace);   // a name that isn't UTF-8 doesn't stop the save (0025)
 }
 
-bool Playlists::fromJson (const std::string& s)
+bool Playlists::fromJson (const std::string& s, int* damaged)
 {
-    auto j = json::parse (s, nullptr, false);
-    if (j.is_discarded() || ! j.is_object() || ! j.contains ("lists")) return false;
+    const auto j = json::parse (s, nullptr, false);
+    if (j.is_discarded() || ! j.is_object() || ! j.contains ("lists") || ! j["lists"].is_array()) return false;
+    int bad = 0;
     lists.clear();
     for (auto& x : j["lists"])
     {
+        if (! x.is_object()) { ++bad; continue; }
         Playlist p;
-        p.name = x.value ("name", "Playlist");
-        p.query = x.value ("query", "");
-        if (x.contains ("items") && x["items"].is_array())
-            for (auto& i : x["items"]) if (i.is_string()) p.items.push_back (i.get<std::string>());
+        p.name = safeValue<std::string> (x, "name", "Playlist", &bad);
+        p.query = safeValue<std::string> (x, "query", "", &bad);
+        if (auto items = x.find ("items"); items != x.end() && items->is_array())
+        {
+            for (auto& i : *items) { if (i.is_string()) p.items.push_back (i.get<std::string>()); else ++bad; }
+        }
+        else if (items != x.end() && ! items->is_null()) ++bad;
         lists.push_back (std::move (p));
     }
     if (lists.empty()) lists.push_back ({ "Default", {}, {} });
-    active = std::clamp (j.value ("active", 0), 0, (int) lists.size() - 1);
+    active = std::clamp (safeValue (j, "active", 0, &bad), 0, (int) lists.size() - 1);
+    if (damaged) *damaged = bad;
     playing = -1;
     return true;
 }

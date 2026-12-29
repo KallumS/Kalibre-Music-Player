@@ -521,7 +521,7 @@ bool MainComponent::perform (const InvocationInfo& info)
         case cmd::volumeUp: c.setVolume (c.volume() + 2); return true;
         case cmd::volumeDown: c.setVolume (c.volume() - 2); return true;
         case cmd::mute: c.player.muted = ! c.player.muted.load(); commands.commandStatusChanged(); return true;
-        case cmd::stopAfterCurrent: c.stopAfterCurrent = ! c.stopAfterCurrent; commands.commandStatusChanged(); return true;
+        case cmd::stopAfterCurrent: c.setStopAfterCurrent (! c.stopAfterCurrent); commands.commandStatusChanged(); return true;
         case cmd::playRandom: c.playRandom(); return true;
         case cmd::orderNormal: case cmd::orderRepeatPlaylist: case cmd::orderRepeatTrack: case cmd::orderShuffleTracks: case cmd::orderShuffleAlbums: case cmd::orderRandom:
             c.setOrder ((Order) (info.commandID - cmd::orderNormal)); return true;

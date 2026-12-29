@@ -6,6 +6,8 @@
 #include "TitleFormat.h"
 
 #include <cmath>
+#include <mutex>
+#include <set>
 
 namespace kp
 {
@@ -14,6 +16,7 @@ namespace
 {
 const char* const cutShort = "reading stopped before the end (check its drive)";
 const char* const cantWrite = "the file can't be written (check the disk's free space)";
+const char* const itsOwn = "it would replace the original";
 } // namespace
 
 juce::File convertTarget (const Track& t, const ConvertOptions& o)
@@ -24,6 +27,72 @@ juce::File convertTarget (const Track& t, const ConvertOptions& o)
     // The pattern's folders with this system's separator.
     const auto relative = juce::String::fromUTF8 (rel.c_str()).replaceCharacter ('/', juce::File::getSeparatorChar());
     return o.folder.getChildFile (relative + "." + (f ? f->extension : std::string ("flac")));
+}
+
+namespace
+{
+// Two names a disk may take for one: most don't tell capitals apart, nor the two ways to write an accent.
+juce::String asOneName (const juce::File& f) { return f.getFullPathName().convertToPrecomposedUnicode().toLowerCase(); }
+
+// The file on disk a track is read from; none for a CD's.
+juce::File originalOf (const Track& t)
+{
+    const auto path = juce::String::fromUTF8 (location::container (t.location).c_str());
+    return juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File();
+}
+
+// The same file, whatever way it's reached (a link to its folder).
+bool sameFile (const juce::File& a, const juce::File& b)
+{
+    if (a == juce::File() || b == juce::File()) return false;
+    if (asOneName (a) == asOneName (b)) return true;
+    return a.existsAsFile() && b.existsAsFile() && a.getFileIdentifier() != 0 && a.getFileIdentifier() == b.getFileIdentifier()
+        && a.getSize() == b.getSize() && a.getLastModificationTime() == b.getLastModificationTime();
+}
+} // namespace
+
+namespace
+{
+// Several songs of a new album make its folder at the same moment, and all but one are told it
+// couldn't be made: it's there, or it's tried again (0036).
+bool makeFolder (const juce::File& f)
+{
+    for (int tries = 0; tries < 20; ++tries)
+    {
+        if (f.createDirectory().wasOk() || f.isDirectory()) return true;
+        juce::Thread::sleep (1);
+    }
+    return false;
+}
+} // namespace
+
+ConvertPlan planConversion (const std::vector<Track>& tracks, const ConvertOptions& o)
+{
+    ConvertPlan plan;
+    std::set<juce::String> originals, wanted, taken;
+    for (auto& t : tracks)
+    {
+        if (const auto from = originalOf (t); from != juce::File()) originals.insert (asOneName (from));
+        plan.targets.push_back (convertTarget (t, o));
+        wanted.insert (asOneName (plan.targets.back()));
+    }
+    for (auto& f : plan.targets)
+    {
+        if (! taken.insert (asOneName (f)).second)
+        {
+            // A number no other song's name has either.
+            for (int k = 2;; ++k)
+            {
+                const auto numbered = f.getSiblingFile (f.getFileNameWithoutExtension() + " (" + juce::String (k) + ")" + f.getFileExtension());
+                if (wanted.count (asOneName (numbered)) || ! taken.insert (asOneName (numbered)).second) continue;
+                f = numbered;
+                break;
+            }
+            ++plan.numbered;
+        }
+        plan.overOriginal.push_back (originals.count (asOneName (f)) > 0);
+    }
+    return plan;
 }
 
 namespace
@@ -39,11 +108,12 @@ bool roomFor (const juce::File& f, juce::int64 bytes)
 
 using Opener = std::function<std::unique_ptr<juce::InputStream> (juce::String&)>;
 
-bool convertFrom (const Opener& source, const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel)
+bool convertFrom (const Opener& source, const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel, juce::StringArray* lost)
 {
-    out = convertTarget (t, o);
+    out = o.target != juce::File() ? o.target : convertTarget (t, o);
+    if (sameFile (out, originalOf (t))) { error = itsOwn; return false; }
     if (out.existsAsFile() && ! o.overwrite) { error = out.getFileName() + " already exists"; return false; }
-    if (! out.getParentDirectory().createDirectory()) { error = "the folder can't be created"; return false; }
+    if (! makeFolder (out.getParentDirectory())) { error = "the folder can't be created"; return false; }
     auto in = source (error);
     if (! in) return false;
     auto d = Decoder::open (std::move (in), juce::String::fromUTF8 (location::fileName (t.location).c_str()), error);
@@ -51,8 +121,9 @@ bool convertFrom (const Opener& source, const Track& t, const ConvertOptions& o,
     const int channels = std::clamp (d->info().channels, 1, 8);
     const int rate = d->info().sampleRate;
     d->setOutput (rate, channels);
-    // Written beside, then put in place, so a stopped conversion leaves nothing half made.
-    const auto temp = out.getSiblingFile ("." + out.getFileNameWithoutExtension() + ".part." + out.getFileExtension().substring (1));
+    // Written beside, then put in place, so a stopped conversion leaves nothing half made. A name
+    // of its own each time: two making the same file never write into one another's (0036).
+    const auto temp = out.getSiblingFile (".kp-" + juce::Uuid().toString() + ".part" + out.getFileExtension());
     auto enc = Encoder::create (temp, o.encode, rate, channels, error);
     // Whatever goes wrong from here, nothing half made is left.
     const auto giveUp = [&] (const juce::String& why) { enc.reset(); temp.deleteFile(); error = why; return false; };
@@ -89,22 +160,26 @@ bool convertFrom (const Opener& source, const Track& t, const ConvertOptions& o,
     for (auto& [k, values] : tags) for (auto& v : values) beside += (juce::int64) (k.size() + v.size());
     if (beside > 0 && ! roomFor (temp, beside)) return giveUp (cantWrite);
     juce::String tagError;
-    if (! tags.empty() && ! tagio::write (tempLoc, tags, tagError)) return giveUp ("tags can't be written: " + tagError);
+    if (! tags.empty() && ! tagio::write (tempLoc, tags, tagError, lost)) return giveUp ("tags can't be written: " + tagError);
     if (! cover.isEmpty() && ! tagio::writeCover (tempLoc, cover, mime)) return giveUp ("the cover can't be written");
-    if (out.existsAsFile()) out.deleteFile();
-    if (! temp.moveFileTo (out)) return giveUp ("the file can't be put in place");
+    // One at a time: another may have made a file of this name since this began. What's there
+    // stays until the moment the new one takes its place (0036).
+    static std::mutex placing;
+    const std::lock_guard<std::mutex> g (placing);
+    if (out.existsAsFile() && ! o.overwrite) return giveUp (out.getFileName() + " already exists");
+    if (! temp.replaceFileIn (out)) return giveUp ("the file can't be put in place");
     return true;
 }
 } // namespace
 
-bool convert (const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel)
+bool convert (const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel, juce::StringArray* lost)
 {
-    return convertFrom ([&t] (juce::String& e) { return sources::open (t.location, e); }, t, o, out, error, cancel);
+    return convertFrom ([&t] (juce::String& e) { return sources::open (t.location, e); }, t, o, out, error, cancel, lost);
 }
 
-bool convert (std::unique_ptr<juce::InputStream> in, const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel)
+bool convert (std::unique_ptr<juce::InputStream> in, const Track& t, const ConvertOptions& o, juce::File& out, juce::String& error, const std::atomic<bool>* cancel, juce::StringArray* lost)
 {
-    return convertFrom ([&in] (juce::String&) { return std::move (in); }, t, o, out, error, cancel);
+    return convertFrom ([&in] (juce::String&) { return std::move (in); }, t, o, out, error, cancel, lost);
 }
 
 bool measure (const std::string& location, rg::Result& result, juce::String& error, const std::atomic<bool>* cancel)

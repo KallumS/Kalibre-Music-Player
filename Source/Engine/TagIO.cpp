@@ -187,7 +187,7 @@ bool canWrite (const std::string& location)
     return f.existsAsFile() && f.hasWriteAccess();
 }
 
-bool write (const std::string& location, const Tags& tags, juce::String& error)
+bool write (const std::string& location, const Tags& tags, juce::String& error, juce::StringArray* refusedNames)
 {
     if (! canWrite (location)) { error = location::isArchive (location) ? "files in archives are read-only" : "the file can't be changed"; return false; }
     Opened o;
@@ -211,13 +211,37 @@ bool write (const std::string& location, const Tags& tags, juce::String& error)
     }
     auto refused = f->setProperties (map);
     if (! f->save()) { error = "the file can't be saved"; return false; }
-    if (! refused.isEmpty())
-    {
-        juce::StringArray names;
-        for (auto& [k, v] : refused) names.add (juce::String::fromUTF8 (st (k).c_str()));
-        error = "the format can't hold " + names.joinIntoString (", ");
-    }
+    if (refusedNames != nullptr)
+        for (auto& [k, v] : refused) refusedNames->add (juce::String::fromUTF8 (st (k).c_str()));
     return true;
+}
+
+bool Report::write (const std::string& location, const Tags& tags)
+{
+    const auto name = juce::String::fromUTF8 (location::fileName (location).c_str());
+    juce::String error;
+    juce::StringArray refused;
+    if (! tagio::write (location, tags, error, &refused)) { failed.add (name + ": " + error); return false; }
+    ++written;
+    if (! refused.isEmpty()) partly.add (name + ": " + refused.joinIntoString (", "));
+    return true;
+}
+
+juce::String Report::message (const juce::String& did) const
+{
+    juce::String m = did + " " + juce::String (written) + (written == 1 ? " file." : " files.");
+    if (! failed.isEmpty()) m << " Not written: " << few (failed) << ".";
+    if (! partly.isEmpty()) m << " Fields the format can't hold: " << few (partly) << ".";
+    return m;
+}
+
+juce::String few (const juce::StringArray& list)
+{
+    juce::StringArray first (list);
+    first.removeRange (3, list.size());
+    auto m = first.joinIntoString ("; ");
+    if (list.size() > 3) m << "; and " << (list.size() - 3) << " more";
+    return m;
 }
 
 juce::MemoryBlock embeddedCover (const std::string& location, juce::String& mime)

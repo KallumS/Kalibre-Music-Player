@@ -75,6 +75,7 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
 
     addons = std::make_unique<addons::Host> (*this);
     if (withAudio) loadAddons();
+    if (loadNote.isNotEmpty()) say (messageImportant && messageText.isNotEmpty() ? loadNote + " " + messageText : loadNote, true);
     startTimerHz (20);
 }
 
@@ -96,8 +97,22 @@ Controller::~Controller()
 //==============================================================================
 void Controller::loadState()
 {
-    library.fromJson (std8 (settings.load ("Library.json")));
-    if (! playlists.fromJson (std8 (settings.load ("Playlists.json")))) playlists = Playlists();
+    // One that's damaged comes back from its last good copy, and it's said (0037).
+    juce::StringArray notes { settings.loadNote };
+    notes.add (settings.load ("Library.json", [this] (const juce::String& text)
+    {
+        library = Library();
+        int damaged = 0;
+        return library.fromJson (std8 (text), &damaged) ? damaged : -1;
+    }));
+    notes.add (settings.load ("Playlists.json", [this] (const juce::String& text)
+    {
+        playlists = Playlists();
+        int damaged = 0;
+        return playlists.fromJson (std8 (text), &damaged) ? damaged : -1;
+    }));
+    notes.removeEmptyStrings();
+    loadNote = notes.joinIntoString (" ");
     order = (Order) std::clamp (settings.getInt ("order", 0), 0, orderCount - 1);
     player.volumeDb = (float) settings.getDouble ("volume", 0.0);
     replayGain.mode = (rg::Mode) std::clamp (settings.getInt ("rgMode", (int) rg::Mode::track), 0, 3);
@@ -189,20 +204,20 @@ void Controller::measureLater (const Track& t, std::int64_t)
               }, 1);
 }
 
-Player::Item Controller::itemFor (int p, int i)
+Player::Item Controller::itemFor (const Placed& what)
 {
-    const auto& loc = playlists.lists[(size_t) p].items[(size_t) i];
     Player::Item item;
-    item.location = loc;
+    item.location = what.location;
     item.token = nextToken++;
-    tokens[item.token] = { p, i, loc };
-    const auto& t = track (loc);
+    tokens[item.token] = what;
+    const auto& t = track (what.location);
     item.gain = gainFor (t);
     if (replayGain.mode != rg::Mode::off && replayGain.scanMissing && rg::read (t).empty()) measureLater (t, item.token);
-    // Old tokens forgotten (a long session plays many).
+    // Old tokens forgotten (a long session plays many), but never the one heard or the one that
+    // asked: a playlist changed often as they play makes many more.
     if (tokens.size() > 64)
         for (auto it = tokens.begin(); it != tokens.end();)
-            it = it->first < item.token - 32 ? tokens.erase (it) : std::next (it);
+            it = it->first < item.token - 32 && it->first != asking && it->first != player.currentToken() ? tokens.erase (it) : std::next (it);
     return item;
 }
 
@@ -214,20 +229,47 @@ std::vector<std::string> Controller::albumKeys (const Playlist& p)
     return keys;
 }
 
-std::optional<std::pair<int, int>> Controller::after (int p, int i, bool manual)
+std::optional<Controller::Placed> Controller::after (int p, int i, bool manual, std::int64_t passing)
 {
-    while (! upNext.empty())
-    {
-        auto q = upNext.front();
-        upNext.pop_front();
-        if (q.first >= 0 && q.first < (int) playlists.lists.size() && q.second >= 0 && q.second < (int) playlists.lists[(size_t) q.first].items.size())
-            return q;
-    }
+    for (auto& q : upNext)
+        if (q.id != passing) return Placed { q.playlist, q.index, q.location, q.id };
     if (p < 0 || p >= (int) playlists.lists.size()) return std::nullopt;
     const auto& list = playlists.lists[(size_t) p];
     const int n = navigator.next (order, i, (int) list.items.size(), order == Order::shuffleAlbums ? albumKeys (list) : std::vector<std::string> {}, manual);
     if (n < 0) return std::nullopt;
-    return std::make_pair (p, n);
+    return Placed { p, n, list.items[(size_t) n] };
+}
+
+void Controller::prepareNext()
+{
+    const auto it = tokens.find (asking);
+    if (it == tokens.end() || stopAfterCurrent) { player.setNext (std::nullopt); return; }
+    const auto n = after (it->second.playlist, it->second.index, false, it->second.queued);
+    player.setNext (n ? std::optional<Player::Item> (itemFor (*n)) : std::nullopt);
+}
+
+void Controller::leaveQueue (std::int64_t id)
+{
+    if (id == 0 || std::erase_if (upNext, [id] (const Queued& q) { return q.id == id; }) == 0) return;
+    listeners.call ([] (Listener& l) { l.playlistsChanged(); });
+}
+
+void Controller::setStopAfterCurrent (bool on)
+{
+    stopAfterCurrent = on;
+    if (! playing()) return;
+    // What follows is ready from the moment a track starts, so it's taken back, or given again, now (0035).
+    const auto heard = player.currentToken();
+    if (on) player.endAfter (heard != 0 ? heard : asking);
+    else prepareNext();
+}
+
+void Controller::begin (const Placed& what)
+{
+    playlists.playing = what.playlist;
+    const auto item = itemFor (what);
+    asking = item.token;
+    player.play (item);
 }
 
 void Controller::playItem (int p, int i)
@@ -235,8 +277,7 @@ void Controller::playItem (int p, int i)
     if (p < 0 || p >= (int) playlists.lists.size()) return;
     const auto& list = playlists.lists[(size_t) p];
     if (i < 0 || i >= (int) list.items.size()) return;
-    playlists.playing = p;
-    player.play (itemFor (p, i));
+    begin ({ p, i, list.items[(size_t) i] });
 }
 
 void Controller::play()
@@ -271,6 +312,8 @@ void Controller::stop()
 {
     if (nowTrack && addons) addons->fire ("track_finished", *nowTrack);
     player.stop();
+    sinceStop = nextToken;
+    stopAfterCurrent = false;
     nowTrack.reset();
     nowIndex = -1;
     if (addons) addons->fire ("stopped");
@@ -280,7 +323,7 @@ void Controller::stop()
 void Controller::next()
 {
     if (! playing()) { play(); return; }
-    if (auto n = after (playlists.playing, nowIndex, true)) playItem (n->first, n->second);
+    if (auto n = after (playlists.playing, nowIndex, true)) begin (*n);
     else stop();
 }
 
@@ -315,12 +358,7 @@ void Controller::setOrder (Order o)
     order = o;
     navigator.forget();
     // What follows the track playing changes with it.
-    if (playing())
-        if (auto token = player.currentToken(); token && tokens.count (token))
-        {
-            auto n = after (playlists.playing, nowIndex, false);
-            player.setNext (n ? std::optional<Player::Item> (itemFor (n->first, n->second)) : std::nullopt);
-        }
+    if (playing()) prepareNext();
     dirty = true;
     listeners.call ([] (Listener& l) { l.playbackChanged(); });
 }
@@ -334,14 +372,13 @@ void Controller::setVolume (double db)
 
 void Controller::addToQueue (int p, int i)
 {
-    upNext.emplace_back (p, i);
-    // The first queued follows the track playing straight away.
-    if (playing() && upNext.size() == 1)
-    {
-        auto n = upNext.front();
-        upNext.pop_front();
-        player.setNext (itemFor (n.first, n.second));
-    }
+    const auto* list = playlists.get (p);
+    if (! list || i < 0 || i >= (int) list->items.size()) return;
+    // The first queued follows the track playing straight away; those after it wait their turn here.
+    const auto it = tokens.find (asking);
+    const bool first = ! after (-1, -1, false, it == tokens.end() ? 0 : it->second.queued);
+    upNext.push_back ({ p, i, list->items[(size_t) i], nextQueued++ });
+    if (playing() && first) prepareNext();
     listeners.call ([] (Listener& l) { l.playlistsChanged(); });
 }
 
@@ -372,9 +409,10 @@ void Controller::handle (const Player::Event& e)
             {
                 playlists.playing = it->second.playlist;
                 nowIndex = it->second.index;
+                leaveQueue (it->second.queued);   // it's heard: its turn is over
                 // The playlist may have changed since: the index follows the location.
                 const auto& items = playlists.lists[(size_t) std::clamp (playlists.playing, 0, (int) playlists.lists.size() - 1)].items;
-                if (nowIndex >= (int) items.size() || items[(size_t) nowIndex] != e.location)
+                if (nowIndex < 0 || nowIndex >= (int) items.size() || items[(size_t) nowIndex] != e.location)
                 {
                     auto found = std::find (items.begin(), items.end(), e.location);
                     nowIndex = found == items.end() ? -1 : (int) (found - items.begin());
@@ -387,14 +425,12 @@ void Controller::handle (const Player::Event& e)
         }
         case K::wantsNext:
         {
-            auto it = tokens.find (e.token);
-            if (it == tokens.end()) { player.setNext (std::nullopt); break; }
-            if (stopAfterCurrent) { stopAfterCurrent = false; player.setNext (std::nullopt); break; }
-            auto n = after (it->second.playlist, it->second.index, false);
-            player.setNext (n ? std::optional<Player::Item> (itemFor (n->first, n->second)) : std::nullopt);
+            asking = e.token;
+            prepareNext();
             break;
         }
         case K::ended:
+            stopAfterCurrent = false;
             if (nowTrack && addons) addons->fire ("track_finished", *nowTrack);
             nowTrack.reset();
             nowIndex = -1;
@@ -402,9 +438,40 @@ void Controller::handle (const Player::Event& e)
             listeners.call ([] (Listener& l) { l.playbackChanged(); });
             break;
         case K::failed:
-            say ("Can't play " + str (location::fileName (e.location)) + ": " + str (e.error) + ".", true);
+            if (auto it = tokens.find (e.token); it != tokens.end()) leaveQueue (it->second.queued);   // it had its turn
+            cantPlay (e);
+            break;
+        case K::cutShort:
+            cantPlay (e);
+            break;
+        case K::cantSeek:
+            say ("Can't move to that place in " + str (location::fileName (e.location)) + ". It plays on from where it was.", true);
+            listeners.call ([] (Listener& l) { l.playbackChanged(); });
             break;
     }
+}
+
+// The first of several says why: a drive that's gone takes all its tracks, one after another (0038).
+void Controller::cantPlay (const Player::Event& e)
+{
+    if (e.token < sinceStop) return;   // it was still being tried as playing stopped: nobody's waiting for it
+    const auto now = nowSeconds();
+    if (now - failedAt > 5.0) failures = 0;
+    failedAt = now;
+    const auto name = str (location::fileName (e.location));
+    if (++failures == 1)
+        firstFailure = e.kind == Player::Event::Kind::cutShort ? name + " stopped before its end: the rest of it can't be read (check its drive)."
+                                                               : "Can't play " + name + ": " + str (e.error) + ".";
+    if (failures >= 50)
+    {
+        // Not round and round a list that repeats, with nothing to be heard.
+        const auto many = failures;
+        failures = 0;
+        stop();
+        say (firstFailure + " Stopped after " + juce::String (many) + " tracks in a row that can't be played.", true);
+        return;
+    }
+    say (failures == 1 ? firstFailure : firstFailure + " " + juce::String (failures - 1) + " more can't be played.", true);
 }
 
 void Controller::timerCallback()
@@ -497,7 +564,10 @@ void Controller::removePlaylist (int i)
         if (it->second.playlist == i) it = tokens.erase (it);
         else { if (it->second.playlist > i) --it->second.playlist; ++it; }
     }
-    upNext.clear();
+    // What was queued from it goes with it; the rest wait on.
+    std::erase_if (upNext, [i] (const Queued& q) { return q.playlist == i; });
+    for (auto& q : upNext) if (q.playlist > i) --q.playlist;
+    if (playing()) prepareNext();
     selected.clear();
     notifyPlaylists();
 }
@@ -577,8 +647,10 @@ void Controller::playlistEdited (int p)
         index = found == list->items.end() ? -1 : (int) (found - list->items.begin());
     };
     for (auto& [token, placed] : tokens) if (placed.playlist == p) reindex (placed.index, placed.location);
+    for (auto& q : upNext) if (q.playlist == p) reindex (q.index, q.location);
     if (p == playlists.playing && nowTrack) reindex (nowIndex, nowTrack->location);
     navigator.forget();
+    if (playing()) prepareNext();   // what follows is as the list is now (0035)
     notifyPlaylists();
 }
 
@@ -768,6 +840,7 @@ void Controller::fileMoved (const std::string& from, const std::string& to)
     if (auto it = outside.find (from); it != outside.end()) { auto t = it->second; t.location = to; outside.erase (it); outside[to] = t; }
     for (auto& p : playlists.lists) for (auto& i : p.items) if (i == from) i = to;
     for (auto& [token, placed] : tokens) if (placed.location == from) placed.location = to;
+    for (auto& q : upNext) if (q.location == from) q.location = to;
     if (nowTrack && nowTrack->location == from) nowTrack->location = to;
     dirty = true;
 }
@@ -837,8 +910,10 @@ bool Controller::writeTags (const std::string& l, const Tags& changes)
         if (v.empty()) tags.erase (k);
         else tags[k] = v;
     }
-    juce::String error;
-    if (! tagio::write (l, tags, error)) { say ("Tags not written to " + str (location::fileName (l)) + ": " + error + "."); return false; }
+    tagio::Report report;
+    const bool written = report.write (l, tags);
+    if (report.troubled()) say (report.message ("Tags written to"), true);
+    if (! written) return false;
     tracksChanged ({ l });
     return true;
 }

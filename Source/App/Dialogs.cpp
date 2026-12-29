@@ -238,7 +238,8 @@ void scanReplayGain (Context& ctx, const std::vector<std::string>& locations, bo
                 for (size_t k = 0; k < locs->size(); ++k) if ((*results)[k]) byAlbum[(*groups)[k]].push_back (&*(*results)[k]);
                 for (auto& [key, list] : byAlbum) albumResults[key] = rg::album (list);
             }
-            int written = 0, readOnly = 0;
+            tagio::Report report;
+            int readOnly = 0;
             std::vector<std::string> changed;
             for (size_t k = 0; k < locs->size(); ++k)
             {
@@ -249,21 +250,19 @@ void scanReplayGain (Context& ctx, const std::vector<std::string>& locations, bo
                 if (! tagio::canWrite (l)) { ++readOnly; continue; }
                 Tags tags = ctl.track (l).tags;
                 for (auto& [f, v] : add) tags[f] = v;
-                String error;
-                if (tagio::write (l, tags, error)) { ++written; changed.push_back (l); }
-                else job.addError (u8 (location::fileName (l)) + ": " + error);
+                if (report.write (l, tags)) changed.push_back (l);
             }
             ctl.tracksChanged (changed);
-            String m = "ReplayGain written to " + String (written) + (written == 1 ? " file." : " files.");
+            report.failed.addArray (job.errorsSoFar());   // those that couldn't be measured
+            auto m = report.message ("ReplayGain written to");
             if (readOnly > 0) m << " " << readOnly << " measured but read-only.";
-            if (! job.errorsSoFar().isEmpty()) m << " Not written: " << job.errorsSoFar().joinIntoString ("; ");
-            ctl.say (m, ! job.errorsSoFar().isEmpty());
+            ctl.say (m, report.troubled());
         });
 }
 
 void removeReplayGain (Context& ctx, const std::vector<std::string>& locations)
 {
-    int done = 0;
+    tagio::Report report;
     std::vector<std::string> changed;
     for (auto& l : locations)
     {
@@ -274,11 +273,10 @@ void removeReplayGain (Context& ctx, const std::vector<std::string>& locations)
             if (it->first.rfind ("replaygain_", 0) == 0) { it = tags.erase (it); had = true; }
             else ++it;
         }
-        String error;
-        if (had && tagio::write (l, tags, error)) { ++done; changed.push_back (l); }
+        if (had && report.write (l, tags)) changed.push_back (l);
     }
     ctx.c.tracksChanged (changed);
-    ctx.c.say ("ReplayGain tags removed from " + String (done) + (done == 1 ? " file." : " files."));
+    ctx.c.say (report.message ("ReplayGain tags removed from"), report.troubled());
 }
 
 //==============================================================================
