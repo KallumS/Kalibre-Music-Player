@@ -101,6 +101,8 @@ public:
     void renderForTest (float* left, float* right, int frames);
     void prepareForTest (double rate, int block);
     int bufferedFrames() const { return fifo.getNumReady(); }
+    // The tests' listener reads as a device does: the buffer is emptied where it's read, never on the decoding thread.
+    void deviceForTest() { callbackRunning = true; }
 
 private:
     // Commands to the decoding thread.

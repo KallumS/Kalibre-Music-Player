@@ -36,7 +36,7 @@ std::vector<std::string> songs (int count, double seconds)
 // Plays as an output device would, only sooner, writing down each song as it's heard: "ABC".
 struct Listening
 {
-    explicit Listening (Controller& x) : c (x) {}
+    explicit Listening (Controller& x) : c (x) { c.player.deviceForTest(); }
     Controller& c;
     juce::String heard;
     std::vector<float> l = std::vector<float> (512), r = std::vector<float> (512);
@@ -57,11 +57,8 @@ struct Listening
         {
             const auto now = juce::Time::getMillisecondCounter();
             if (now - last > (juce::uint32) ms || now - start > 180000) return false;
-            if (c.player.bufferedFrames() > 0)
-            {
-                c.player.renderForTest (l.data(), r.data(), 512);
-                last = now;
-            }
+            if (c.player.bufferedFrames() > 0) last = now;
+            c.player.renderForTest (l.data(), r.data(), 512);
             juce::MessageManager::getInstance()->runDispatchLoopUntil (2);
             note();
         }
@@ -74,7 +71,8 @@ struct Listening
         settle();
         return there;
     }
-    void settle() { test::waitFor ([] { return false; }, 150); note(); }
+    // (Rendering nothing still empties the buffer when it's asked, as a device would.)
+    void settle() { test::waitFor ([this] { c.player.renderForTest (l.data(), r.data(), 0); return false; }, 150); note(); }
     bool toTheEnd() { return until ([&] { return ! c.playing(); }); }
 };
 
