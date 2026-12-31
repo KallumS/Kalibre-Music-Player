@@ -57,7 +57,9 @@ public:
     std::uint64_t revision() const { return rev; }   // goes up on each change
 
     std::string toJson() const;
-    bool fromJson (const std::string&);
+    // False, with nothing changed, if it isn't a library at all. What's damaged within it is
+    // passed over and counted in `damaged`; the rest is read (0037).
+    bool fromJson (const std::string&, int* damaged = nullptr);
 
 private:
     std::vector<Track> all;

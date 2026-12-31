@@ -80,3 +80,28 @@ TEST ("playlist files: M3U and PLS")
     CHECK_EQ (readPls ("[playlist]\nFile2=/b.mp3\nFile1=a.flac\nNumberOfEntries=2\n", "/m"),
               (std::vector<std::string> { "/m/a.flac", "/b.mp3" }));
 }
+
+TEST ("playlists (0037): what's damaged is passed over and counted, and nothing is thrown")
+{
+    int bad = -1;
+    Playlists p;
+    CHECK (p.fromJson (R"({"active":"x","lists":[null,{"name":5,"items":["/a.flac",7,"/b.flac"]},{"name":"Mine","query":[],"items":"no"},3]})", &bad));
+    CHECK_EQ (p.lists.size(), (size_t) 2);
+    CHECK_EQ (p.lists[0].items, (std::vector<std::string> { "/a.flac", "/b.flac" }));
+    CHECK_EQ (p.lists[1].name, std::string ("Mine"));
+    CHECK_EQ (bad, 7);
+    CHECK (p.fromJson (p.toJson(), &bad));
+    CHECK_EQ (bad, 0);
+    // Not playlists at all: refused, and what was there stays.
+    for (auto* s : { "", "null", "[]", "{}", "{\"lists\":3}", "{\"lists\":{\"a\":1}}", "{\"active\":0,\"lists\":[{\"name\":\"Mi" })
+        CHECK (! p.fromJson (s, &bad));
+    CHECK_EQ (p.lists.size(), (size_t) 2);
+    // A shuffled order asked for its next twice (a queue changed, say) still goes back rightly.
+    Navigator n;
+    n.seed (7);
+    const int first = n.next (Order::shuffleTracks, 3, 10);
+    CHECK_EQ (n.next (Order::shuffleTracks, 3, 10), first);
+    const int second = n.next (Order::shuffleTracks, first, 10);
+    CHECK_EQ (n.previous (Order::shuffleTracks, second, 10), first);
+    CHECK_EQ (n.previous (Order::shuffleTracks, first, 10), 3);
+}

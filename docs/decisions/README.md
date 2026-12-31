@@ -38,3 +38,7 @@ One record per choice, by number. Code comments cite them: "(decision 0014)".
 | 0032 | [Kalibre's twenty themes](0032-twenty-one-themes.md) |
 | 0033 | [The Theme Manager and Theme Creator (from Kalibre)](0033-theme-manager.md) |
 | 0034 | [No folder forgotten between scans](0034-no-folder-forgotten.md) |
+| 0035 | [One queue, and what's next can be changed until it's heard](0035-one-queue.md) |
+| 0036 | [Conversions that share a name](0036-conversions-that-share-a-name.md) |
+| 0037 | [Damaged files, and copies to go back to](0037-damaged-files-and-copies.md) |
+| 0038 | [What couldn't be done is said: tags and playing](0038-what-couldnt-be-done-is-said.md) |

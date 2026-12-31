@@ -1,7 +1,6 @@
 #include "Library.h"
+#include "SafeJson.h"
 #include "TitleFormat.h"
-
-#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <map>
@@ -154,24 +153,24 @@ json toJ (const Track& t)
     return j;
 }
 
-bool fromJ (const json& j, Track& t)
+bool fromJ (const json& j, Track& t, int* bad = nullptr)
 {
     if (! j.is_object() || ! j.contains ("l")) return false;
-    t.location = j.value ("l", "");
+    t.location = safeValue<std::string> (j, "l", "", bad);
     t.tags.clear();
     if (auto it = j.find ("t"); it != j.end() && it->is_object())
         for (auto& [k, v] : it->items())
             if (v.is_array())
                 for (auto& x : v) if (x.is_string()) t.tags[k].push_back (x.get<std::string>());
-    t.length = j.value ("len", 0.0);
-    t.sampleRate = j.value ("sr", 0);
-    t.channels = j.value ("ch", 0);
-    t.bitsPerSample = j.value ("bps", 0);
-    t.bitrate = j.value ("br", 0);
-    t.codec = j.value ("c", "");
-    t.fileSize = j.value ("size", (std::int64_t) 0);
-    t.modified = j.value ("mod", (std::int64_t) 0);
-    t.added = j.value ("add", (std::int64_t) 0);
+    t.length = safeValue (j, "len", 0.0, bad);
+    t.sampleRate = safeValue (j, "sr", 0, bad);
+    t.channels = safeValue (j, "ch", 0, bad);
+    t.bitsPerSample = safeValue (j, "bps", 0, bad);
+    t.bitrate = safeValue (j, "br", 0, bad);
+    t.codec = safeValue<std::string> (j, "c", "", bad);
+    t.fileSize = safeValue (j, "size", (std::int64_t) 0, bad);
+    t.modified = safeValue (j, "mod", (std::int64_t) 0, bad);
+    t.added = safeValue (j, "add", (std::int64_t) 0, bad);
     return ! t.location.empty();
 }
 } // namespace
@@ -196,25 +195,30 @@ std::string Library::toJson() const
     return text (j);
 }
 
-bool Library::fromJson (const std::string& s)
+bool Library::fromJson (const std::string& s, int* damaged)
 {
-    auto j = json::parse (s, nullptr, false);
-    if (j.is_discarded() || ! j.is_object()) return false;
+    const auto j = json::parse (s, nullptr, false);
+    if (j.is_discarded() || ! j.is_object() || (! j.contains ("tracks") && ! j.contains ("folders"))) return false;
+    int bad = 0;
     for (auto [key, list] : { std::pair { "folders", &folders }, std::pair { "away", &away } })
     {
         list->clear();
         if (auto it = j.find (key); it != j.end() && it->is_array())
-            for (auto& f : *it) if (f.is_string()) list->push_back (f.get<std::string>());
+            for (auto& f : *it) { if (f.is_string()) list->push_back (f.get<std::string>()); else ++bad; }
+        else if (it != j.end() && ! it->is_null()) ++bad;
     }
     all.clear();
     if (auto it = j.find ("tracks"); it != j.end() && it->is_array())
         for (auto& x : *it)
         {
             Track t;
-            if (fromJ (x, t)) all.push_back (std::move (t));
+            if (fromJ (x, t, &bad)) all.push_back (std::move (t));
+            else ++bad;
         }
+    else if (it != j.end() && ! it->is_null()) ++bad;
     reindex();
     ++rev;
+    if (damaged) *damaged = bad;
     return true;
 }
 

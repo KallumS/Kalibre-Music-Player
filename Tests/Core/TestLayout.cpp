@@ -50,3 +50,10 @@ TEST ("layout: splitting, tabs, replacing, removing")
     CHECK (root.kind == Node::Kind::panel);
     CHECK (! remove (root, {}));
 }
+
+TEST ("layout (0037): a damaged one isn't thrown at the player")
+{
+    CHECK (! kp::layout::fromJson (R"({"panel":5})").has_value());
+    auto n = kp::layout::fromJson (R"({"tabs":[{"panel":"playlist"},{"panel":"library"}],"tab":"x"})");
+    CHECK (n.has_value());
+}

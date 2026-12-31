@@ -39,6 +39,9 @@ file / archive entry ──► Sources::open ──► Decoder (FFmpeg + swresam
   audio thread empties it at its next block.
 - **Tokens** name each play of an item, so a playlist edited while it plays
   doesn't confuse what plays next (`Controller::playlistEdited`).
+- **What follows** is said in one place, `Controller::prepareNext`: ask it again
+  after changing anything it depends on. The queue (`upNext`) holds each song
+  until it's heard (0035).
 
 ## Rules easy to break
 
@@ -57,6 +60,11 @@ file / archive entry ──► Sources::open ──► Decoder (FFmpeg + swresam
 - A plug-in's output is checked before it goes on (`Player::process`, 0027).
 - `Library::size()` counts tracks on drives that are away; what's shown is
   `shown()` and `search()` (0024).
+- Several files are converted by `planConversion`'s names, never the pattern's
+  alone: two can come out the same (0036).
+- Files the player reads back can be damaged: read their values with
+  `safeValue`, and the library and playlists through `Settings::load` (0037).
+- Tags written to several files go through `tagio::Report` (0038).
 - The library is only touched on the window's thread; the scanner sends batches.
 - Add-ons run on the window's thread, each in its own Lua, with a time limit.
 - Tags inside archives are never written.

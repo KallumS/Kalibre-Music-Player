@@ -5,6 +5,28 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.5.1 (29 December 2026)
+
+What a review of the player found, mended.
+
+- Fixed: of several songs queued with Play Next, only the last was heard. They
+  all play now, in turn, and Next goes to them (0035).
+- Fixed: Stop After This Track stopped one song late (0035).
+- Fixed: a playlist put in another order as a song plays changes what follows
+  at once, and never what's queued (0035).
+- Fixed: converting two songs that came out with the same name lost one of
+  them. The second has a number now, and an original is never replaced (0036).
+- Fixed: a damaged playlists or library file could stop the player from
+  starting, or be replaced by an empty one. The player keeps copies, goes
+  back to the newest that's whole, and says so (0037).
+- Fixed: tags that a format can't hold were said to be written. The message
+  line names the files and the tags, and Tags from File Names says which files
+  failed (0038).
+- Fixed: a song cut short by an unplugged drive seemed to have ended. It's
+  said now, as is a place in a song that can't be gone to (0038).
+- Fixed: one damaged spot in a FLAC or AAC file ended the song, and left a
+  conversion of it half as long. The rest plays now (0038).
+
 ## 0.5.0 (28 December 2026)
 
 Kalibre 1.1.0's themes, brought over.

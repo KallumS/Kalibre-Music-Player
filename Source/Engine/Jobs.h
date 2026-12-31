@@ -36,14 +36,29 @@ struct ConvertOptions
     bool applyReplayGain = false;      // the gain applied to the sound itself (and its tags left out)
     rg::Settings replayGain;
     bool copyCover = true;
+    juce::File target;                 // where this one goes (planConversion says); empty: as the pattern says
 };
 
-// Where a converted track goes.
+// Where a converted track goes, by the pattern alone.
 juce::File convertTarget (const Track&, const ConvertOptions&);
-// Converts one track; `out` is the file made. Tags and the cover go with it.
-bool convert (const Track&, const ConvertOptions&, juce::File& out, juce::String& error, const std::atomic<bool>* cancel = nullptr);
+
+// Where each of several goes, known before any is begun (0036). Of those that would share a
+// name, the first keeps it and the others have a number: "Intro.flac", "Intro (2).flac".
+struct ConvertPlan
+{
+    std::vector<juce::File> targets;
+    std::vector<bool> overOriginal;    // it would replace one of the songs being converted: not to be made
+    int numbered = 0;                  // how many had a number added
+};
+ConvertPlan planConversion (const std::vector<Track>&, const ConvertOptions&);
+
+// Converts one track; `out` is the file made. Tags and the cover go with it; `lost`, if given,
+// is told the fields the new format can't hold. Never replaces the track's own file.
+bool convert (const Track&, const ConvertOptions&, juce::File& out, juce::String& error, const std::atomic<bool>* cancel = nullptr,
+              juce::StringArray* lost = nullptr);
 // The same, reading the sound from a stream already open.
-bool convert (std::unique_ptr<juce::InputStream>, const Track&, const ConvertOptions&, juce::File& out, juce::String& error, const std::atomic<bool>* cancel = nullptr);
+bool convert (std::unique_ptr<juce::InputStream>, const Track&, const ConvertOptions&, juce::File& out, juce::String& error, const std::atomic<bool>* cancel = nullptr,
+              juce::StringArray* lost = nullptr);
 
 // Decodes a track whole and measures it.
 bool measure (const std::string& location, rg::Result&, juce::String& error, const std::atomic<bool>* cancel = nullptr);

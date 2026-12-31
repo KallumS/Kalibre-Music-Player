@@ -20,8 +20,8 @@ namespace
 {
 void quiet()
 {
-    static bool done = false;
-    if (! done) { av_log_set_level (AV_LOG_QUIET); done = true; }
+    // Once, however many threads open their first file at the same moment.
+    [[maybe_unused]] static const bool done = [] { av_log_set_level (AV_LOG_QUIET); return true; }();
 }
 
 // The file, as FFmpeg reads it. Its length is remembered from when it was opened: asked
@@ -31,6 +31,7 @@ struct Source
     juce::InputStream* in = nullptr;
     int64_t length = 0;
     std::atomic<bool> failed { false };
+    bool cantMove = false;               // a move to a place in it didn't work
 };
 
 int readPacket (void* opaque, uint8_t* buf, int size)
@@ -52,7 +53,9 @@ int64_t seekStream (void* opaque, int64_t offset, int whence)
     int64_t target = offset;
     if (whence == SEEK_CUR) target = in->getPosition() + offset;
     else if (whence == SEEK_END) target = s.length + offset;
-    return in->setPosition (target) ? target : -1;
+    if (in->setPosition (target)) return target;
+    s.cantMove = true;
+    return -1;
 }
 
 std::string friendlyCodec (AVCodecID id, const char* fallback)
@@ -186,7 +189,7 @@ struct Decoder::Impl
                 ended = true;
                 return pending.size() > pendingAt;
             }
-            if (r != AVERROR (EAGAIN)) { ended = true; return false; }
+            // Any other answer but "more, please" is a damaged piece: passed over, and the next one read (0038).
             if (flushedDecoder) { ended = true; return false; }
             const int rr = av_read_frame (fmt, packet);
             if (rr < 0)
@@ -316,7 +319,9 @@ bool Decoder::seek (double seconds)
     if (av_seek_frame (d.fmt, d.stream, ts, AVSEEK_FLAG_BACKWARD) < 0)
     {
         // A stream that can't seek by time (raw AAC): from the start, decoding forward.
-        if (av_seek_frame (d.fmt, d.stream, 0, AVSEEK_FLAG_BYTE | AVSEEK_FLAG_BACKWARD) < 0) return false;
+        // FFmpeg says this one worked whether it did or not: the stream itself is asked (0038).
+        d.source.cantMove = false;
+        if (av_seek_frame (d.fmt, d.stream, 0, AVSEEK_FLAG_BYTE | AVSEEK_FLAG_BACKWARD) < 0 || d.source.cantMove) return false;
     }
     avcodec_flush_buffers (d.codec);
     swr_free (&d.swr);
@@ -337,7 +342,13 @@ bool Decoder::seek (double seconds)
             av_frame_unref (d.frame);
             break;
         }
-        if (r != AVERROR (EAGAIN)) { d.ended = true; break; }
+        // As in decodeMore, a damaged piece is passed over: only the end ends it.
+        if (r == AVERROR_EOF || d.flushedDecoder)
+        {
+            d.ended = true;
+            if (d.source.failed) return false;   // its drive went as it looked for the place (0038)
+            break;
+        }
         if (av_read_frame (d.fmt, d.packet) < 0) { avcodec_send_packet (d.codec, nullptr); d.flushedDecoder = true; continue; }
         if (d.packet->stream_index == d.stream) avcodec_send_packet (d.codec, d.packet);
         av_packet_unref (d.packet);

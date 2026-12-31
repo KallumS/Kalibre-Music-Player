@@ -55,6 +55,13 @@ void Player::setNext (std::optional<Item> item)
     else send ({ Command::Kind::clearNext, {}, 0 });
 }
 
+void Player::endAfter (std::int64_t token)
+{
+    Item heard;
+    heard.token = token;
+    send ({ Command::Kind::endAfter, heard, 0 });
+}
+
 void Player::stop()
 {
     paused = false;
@@ -232,15 +239,38 @@ void Player::handle (const Command& c)
             return;
         }
         case Command::Kind::next:
+            // Fading into the next already: too late to change it, and it asks for its own next after (0035).
+            if (crossfadeAt >= 0) return;
+            if (! now) { goOnWith (c.item); return; }
             nextItem = c.item;
             nextAsked = false;
             after.reset();
             return;
         case Command::Kind::clearNext:
+            if (crossfadeAt >= 0) return;
             nextItem.reset();
             nextAsked = false;
             after.reset();
             return;
+        case Command::Kind::endAfter:
+        {
+            if (! now)
+            {
+                // Read to the end: of this one, with nothing after it, or of a short one after it.
+                std::lock_guard<std::mutex> g (segmentLock);
+                if (segments.empty() || segments.back().token == c.item.token) return;
+            }
+            const bool fading = crossfadeAt >= 0 && after;
+            if (fading && after->item.token == c.item.token) return;   // the one faded into: it asks for its next after
+            // The next is in the sound already: this one is read again from where it's heard, without it.
+            if (fading || ! now || now->item.token != c.item.token) handle ({ Command::Kind::seek, c.item, position() });
+            nextItem.reset();
+            after.reset();
+            crossfadeAt = -1;
+            // One opened again asks once more (the window's answer is still nothing).
+            nextAsked = false;
+            return;
+        }
         case Command::Kind::stop:
             flush();
             now.reset();
@@ -270,13 +300,18 @@ void Player::handle (const Command& c)
                 handle ({ Command::Kind::play, again, 0 });
                 if (! now) return;
             }
+            const double to = now->length > 0 ? std::min (c.seconds, std::max (0.0, now->length - 0.05)) : c.seconds;
+            // Before anything's let go of: if it can't, the sound goes on from where it is (0038).
+            if (! now->decoder->seek (to))
+            {
+                post ({ Event::Kind::cantSeek, now->item.token, now->item.location, {} });
+                return;
+            }
             flush();
             after.reset();
             crossfadeAt = -1;
             streamEnded = false;
             endedSent = false;
-            const double to = now->length > 0 ? std::min (c.seconds, std::max (0.0, now->length - 0.05)) : c.seconds;
-            now->decoder->seek (to);
             active = true;
             addSegment (*now, writtenFrames.load(), to);
             return;
@@ -295,10 +330,42 @@ void Player::handle (const Command& c)
             const auto token = currentToken();
             const double at = position();
             handle ({ Command::Kind::seek, Item { {}, token, 1.0 }, at });
-            if (now) { now->decoder->setOutput ((int) decodeRate, 2); now->decoder->seek (at); }
+            if (now)
+            {
+                now->decoder->setOutput ((int) decodeRate, 2);
+                // One that can't go back is heard from where it's read to, and shown there.
+                if (! now->decoder->seek (at)) { flush(); addSegment (*now, writtenFrames.load(), now->decoder->position()); }
+            }
             return;
         }
     }
+}
+
+void Player::goOnWith (const Item& item)
+{
+    {
+        // Only while the last of the sound is still to be heard; once the end's been told, it's ended.
+        std::lock_guard<std::mutex> g (segmentLock);
+        if (endedSent || endAt.load() < 0) return;
+        endAt = -1;
+    }
+    if (! openSlot (item, now))
+    {
+        endAt = writtenFrames.load();
+        post ({ Event::Kind::wantsNext, item.token, item.location, {} });
+        return;
+    }
+    streamEnded = false;
+    addSegment (*now, writtenFrames.load(), 0);
+    nextAsked = true;
+    post ({ Event::Kind::wantsNext, now->item.token, now->item.location, {} });
+}
+
+void Player::tellIfCutShort (Slot& s)
+{
+    if (s.toldCutShort || ! s.decoder->failed()) return;
+    s.toldCutShort = true;
+    post ({ Event::Kind::cutShort, s.item.token, s.item.location, {} });
 }
 
 int Player::decode (float* out, int frames)
@@ -331,6 +398,7 @@ int Player::decode (float* out, int frames)
         }
 
         int got = now->decoder->read (dst, want);
+        if (got < want) tellIfCutShort (*now);
         // ReplayGain, faded to a new value over 50 ms.
         for (int i = 0; i < got; ++i)
         {

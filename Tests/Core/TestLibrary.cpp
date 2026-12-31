@@ -99,3 +99,18 @@ TEST ("locations: archives")
     CHECK (isAudioExtension ("WMA"));
     CHECK (! isAudioExtension ("txt"));
 }
+
+TEST ("library (0037): what's damaged is passed over and counted, and nothing is thrown")
+{
+    int bad = -1;
+    Library l;
+    CHECK (l.fromJson (R"({"folders":["/Music",4],"tracks":[{"l":"/Music/a.flac","t":{"title":["A"]},"len":"x","sr":null},{"l":9},null]})", &bad));
+    CHECK_EQ (l.folders, (std::vector<std::string> { "/Music" }));
+    CHECK_EQ (l.size(), (size_t) 1);
+    CHECK_EQ (l.find ("/Music/a.flac")->first ("title"), std::string ("A"));
+    CHECK_EQ (bad, 6);   // the folder, two of the first track's, the second's place and the second, the third
+    CHECK (l.fromJson (l.toJson(), &bad));
+    CHECK_EQ (bad, 0);
+    for (auto* s : { "", "null", "[]", "{}", "{\"folders\":[\"/Mu" }) CHECK (! l.fromJson (s, &bad));
+    CHECK_EQ (l.size(), (size_t) 1);
+}

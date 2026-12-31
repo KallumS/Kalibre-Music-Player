@@ -1,6 +1,5 @@
 #include "Layout.h"
-
-#include <nlohmann/json.hpp>
+#include "SafeJson.h"
 
 #include <algorithm>
 #include <cmath>
@@ -190,14 +189,14 @@ static std::optional<Node> fromJ (const json& j)
 {
     if (! j.is_object()) return std::nullopt;
     Node n;
-    if (j.contains ("panel")) { n.panel = j.value ("panel", ""); return n.panel.empty() ? std::nullopt : std::optional<Node> (n); }
+    if (j.contains ("panel")) { n.panel = safeValue<std::string> (j, "panel", ""); return n.panel.empty() ? std::nullopt : std::optional<Node> (n); }
     const char* key = j.contains ("row") ? "row" : j.contains ("column") ? "column" : j.contains ("tabs") ? "tabs" : nullptr;
     if (! key || ! j[key].is_array()) return std::nullopt;
     n.kind = std::string (key) == "row" ? Node::Kind::row : std::string (key) == "column" ? Node::Kind::column : Node::Kind::tabs;
     for (auto& k : j[key]) if (auto c = fromJ (k)) n.kids.push_back (std::move (*c));
     if (n.kids.empty()) return std::nullopt;
     if (j.contains ("sizes") && j["sizes"].is_array()) for (auto& s : j["sizes"]) if (s.is_number()) n.sizes.push_back (s.get<double>());
-    n.tab = j.value ("tab", 0);
+    n.tab = safeValue (j, "tab", 0);
     return n;
 }
 
