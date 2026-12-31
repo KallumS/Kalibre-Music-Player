@@ -42,3 +42,5 @@ One record per choice, by number. Code comments cite them: "(decision 0014)".
 | 0036 | [Conversions that share a name](0036-conversions-that-share-a-name.md) |
 | 0037 | [Damaged files, and copies to go back to](0037-damaged-files-and-copies.md) |
 | 0038 | [What couldn't be done is said: tags and playing](0038-what-couldnt-be-done-is-said.md) |
+| 0039 | [The queue as a panel](0039-queue-panel.md) |
+| 0040 | [Play counts and the history](0040-plays.md) |

@@ -55,7 +55,7 @@ kalibre.format_time(seconds)       "3:05"
 kalibre.settings.get(key[, default])  settings.set(key, value)   kept for this add-on
 ```
 
-A track is a table: location, length, codec, samplerate, channels, bitrate, bitspersample, filesize, tags (each a list of values), and artist, title, album, album_artist, date, genre, tracknumber, discnumber for ease.
+A track is a table: location, length, codec, samplerate, channels, bitrate, bitspersample, filesize, play_count, first_played, last_played (seconds since 1970; 0 for never), tags (each a list of values), and artist, title, album, album_artist, date, genre, tracknumber, discnumber for ease.
 
 An add-on that runs for more than a few seconds at once is stopped, and its error shown in View > Add-ons.
 

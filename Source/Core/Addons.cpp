@@ -63,6 +63,9 @@ void pushTrack (lua_State* L, const Track& t)
     lua_pushinteger (L, t.bitsPerSample); lua_setfield (L, -2, "bitspersample");
     lua_pushstring (L, t.codec.c_str()); lua_setfield (L, -2, "codec");
     lua_pushinteger (L, (lua_Integer) t.fileSize); lua_setfield (L, -2, "filesize");
+    lua_pushinteger (L, t.plays); lua_setfield (L, -2, "play_count");
+    lua_pushinteger (L, (lua_Integer) (t.firstPlayed / 1000)); lua_setfield (L, -2, "first_played");
+    lua_pushinteger (L, (lua_Integer) (t.lastPlayed / 1000)); lua_setfield (L, -2, "last_played");
     lua_newtable (L);
     for (auto& [k, values] : t.tags)
     {

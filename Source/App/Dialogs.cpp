@@ -382,7 +382,7 @@ FIELDS, between % signs:
   %tracknumber% (two digits)  %totaltracks%  %discnumber%  %totaldiscs%
   %length%  %length_seconds%  %bitrate%  %samplerate%  %bitspersample%  %channels%  %codec%
   %filename%  %filename_ext%  %ext%  %directoryname%  %path%  %filesize%  %filesize_natural%  %archive%
-  %list_index%  %list_total%
+  %list_index%  %list_total%  %play_count%  %first_played%  %last_played%
   Any other tag by its name: %mood%, %label%, %replaygain_track_gain%.
   %artist% falls back to the album artist, composer or performer; %album artist% to the artist; %title% to the file's name.
   A field with no value shows "?".
@@ -421,6 +421,8 @@ Or a query, with keywords in capitals, as foobar2000's:
   rating GREATER 3  /  LESS  /  EQUAL
   comment MISSING  /  comment PRESENT
   added DURING LAST 2 WEEKS             MINUTES, HOURS, DAYS, WEEKS
+  play_count GREATER 5                  how often it's been played
+  NOT last_played DURING LAST 4 WEEKS   when it last was (or first_played)
   %album artist% IS %artist%            a pattern compared with a pattern
   * HAS live                            any field
   NOT, AND, OR and ( ) combine them:
@@ -475,7 +477,7 @@ WORDS AND SETTINGS
   kalibre.format_time(seconds)       "3:05"
   kalibre.settings.get(key[, default])  settings.set(key, value)   kept for this add-on
 
-A track is a table: location, length, codec, samplerate, channels, bitrate, bitspersample, filesize, tags (each a list of values), and artist, title, album, album_artist, date, genre, tracknumber, discnumber for ease.
+A track is a table: location, length, codec, samplerate, channels, bitrate, bitspersample, filesize, play_count, first_played, last_played (seconds since 1970; 0 for never), tags (each a list of values), and artist, title, album, album_artist, date, genre, tracknumber, discnumber for ease.
 
 An add-on that runs for more than a few seconds at once is stopped, and its error shown in View > Add-ons.
 )");

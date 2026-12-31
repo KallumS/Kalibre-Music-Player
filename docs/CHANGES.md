@@ -5,6 +5,27 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.7.0 (31 December 2026)
+
+- **Play counts**: a Plays column, and `play_count`, `first_played` and
+  `last_played` in searches, patterns and add-ons. A song counts once half of it,
+  or four minutes, has been heard (0040).
+- **The History panel** (View > History, Command-Y): what's been played, the
+  latest first. Play one again, queue it, or take it out.
+- **Ready-made autoplaylists** (File menu): Most Played, Recently Played and Not
+  Played Yet.
+- Fixed: with Shuffle on, changing another playlist made songs come again before
+  the rest had been heard.
+- Fixed: tracks chosen in an autoplaylist stay chosen when its order changes.
+
+## 0.6.0 (31 December 2026)
+
+- **The Queue panel** (View > Queue, Command-U) shows what's queued to play
+  next, in order. Drag to change the order, drag tracks in from the playlist,
+  double-click to play one now, and take out any or all (0039).
+- Fixed: going back in a song's last second could show the next song for a
+  moment, or lose it from the queue (0039).
+
 ## 0.5.1 (29 December 2026)
 
 What a review of the player found, mended.

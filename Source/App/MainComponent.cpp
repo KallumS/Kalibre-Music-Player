@@ -236,6 +236,13 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addSeparator();
             m.addCommandItem (cm, cmd::newPlaylist);
             m.addCommandItem (cm, cmd::newAutoPlaylist);
+            // Ready made, from what's been played (0040). Each can be changed as any other: its query is as shown in the guide.
+            PopupMenu made;
+            for (auto [name, query] : { std::pair { "Most Played", "play_count GREATER 0 SORT DESCENDING BY %play_count%" },
+                                        std::pair { "Recently Played", "last_played PRESENT SORT DESCENDING BY %last_played%" },
+                                        std::pair { "Not Played Yet", "play_count EQUAL 0" } })
+                made.addItem (name, [this, name, query] { c.newAutoPlaylist (name, query); });
+            m.addSubMenu ("Ready-Made Autoplaylists", made);
             m.addCommandItem (cm, cmd::loadPlaylist);
             m.addCommandItem (cm, cmd::savePlaylist);
             m.addCommandItem (cm, cmd::renamePlaylist);
@@ -273,6 +280,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addCommandItem (cm, cmd::moveFiles);
             m.addCommandItem (cm, cmd::copyFiles);
             m.addCommandItem (cm, cmd::convert);
+            m.addCommandItem (cm, cmd::resetPlays);
             PopupMenu rgm;
             for (auto id : { cmd::rgTrack, cmd::rgAlbum, cmd::rgRemove }) rgm.addCommandItem (cm, id);
             m.addSubMenu ("ReplayGain", rgm);
@@ -301,6 +309,8 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
         case 3:
         {
             m.addCommandItem (cm, cmd::miniPlayer);
+            m.addCommandItem (cm, cmd::showQueue);
+            m.addCommandItem (cm, cmd::showHistory);
             m.addSeparator();
             m.addCommandItem (cm, cmd::editLayout);
             PopupMenu presets;
@@ -359,7 +369,7 @@ void MainComponent::getCommandInfo (CommandID id, ApplicationCommandInfo& info)
         case cmd::removeSelected: case cmd::cropSelected: case cmd::queueSelected: case cmd::copyLocations:
             info.setActive (hasSelection); break;
         case cmd::properties: case cmd::guessTags: case cmd::renameFiles: case cmd::moveFiles: case cmd::copyFiles: case cmd::convert:
-        case cmd::rgTrack: case cmd::rgAlbum: case cmd::rgRemove: case cmd::showInFinder:
+        case cmd::rgTrack: case cmd::rgAlbum: case cmd::rgRemove: case cmd::showInFinder: case cmd::resetPlays:
             info.setActive (hasChosen); break;
         case cmd::stop: case cmd::next: case cmd::previous: case cmd::seekForward: case cmd::seekBack:
             info.setActive (c.playing()); break;
@@ -372,6 +382,8 @@ void MainComponent::getCommandInfo (CommandID id, ApplicationCommandInfo& info)
         case cmd::equalizerOn: info.setTicked (c.player.eq.enabled.load()); break;
         case cmd::editLayout: info.setTicked (view.editing()); info.setActive (! miniMode); break;
         case cmd::miniPlayer: info.setTicked (miniMode); break;
+        case cmd::showQueue: info.setTicked (layout::find (view.current(), "queue").has_value()); info.setActive (! miniMode); break;
+        case cmd::showHistory: info.setTicked (layout::find (view.current(), "history").has_value()); info.setActive (! miniMode); break;
         case cmd::playPause: info.shortName = c.playing() && ! c.paused() ? "Pause" : "Play"; break;
         default: break;
     }
@@ -395,9 +407,7 @@ bool MainComponent::perform (const InvocationInfo& info)
         case cmd::newAutoPlaylist:
             ask ("New Autoplaylist", "The playlist holds the tracks this query finds (Help > Search Queries).", "genre IS jazz", [this] (String q)
             {
-                const int p = c.newPlaylist (q);
-                c.playlists.lists[(size_t) p].query = q.toStdString();
-                c.refreshAutoPlaylists();
+                c.newAutoPlaylist (q, q.toStdString());
             });
             return true;
         case cmd::loadPlaylist:
@@ -498,9 +508,20 @@ bool MainComponent::perform (const InvocationInfo& info)
         case cmd::rgAlbum: dialogs::scanReplayGain (ctx, chosen(), true); return true;
         case cmd::rgRemove: dialogs::removeReplayGain (ctx, chosen()); return true;
         case cmd::queueSelected:
-            for (int i : c.selected) c.addToQueue (active, i);
+            c.addToQueue (active, c.selected);
             c.say (String ((int) c.selected.size()) + (c.selected.size() == 1 ? " track plays next." : " tracks play next."));
             return true;
+        case cmd::resetPlays:
+        {
+            const auto those = chosen();
+            auto* w = new AlertWindow ("Reset Play Counts?", those.size() == 1 ? "This track's count goes back to 0. The history stays. This can't be undone."
+                                                                               : "These " + String ((int) those.size()) + " tracks' counts go back to 0. The history stays. This can't be undone.",
+                                       MessageBoxIconType::NoIcon);
+            w->addButton ("Reset", 1);
+            w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+            ui::present (w, ModalCallbackFunction::create ([this, those] (int r) { if (r == 1) c.resetPlays (those); }), true);
+            return true;
+        }
         case cmd::showInFinder: if (auto l = chosen(); ! l.empty()) sources::fileOf (l.front()).revealToUser(); return true;
         case cmd::copyLocations:
         {
@@ -541,6 +562,20 @@ bool MainComponent::perform (const InvocationInfo& info)
             commands.commandStatusChanged();
             return true;
         case cmd::miniPlayer: setMini (! miniMode); return true;
+        case cmd::showQueue: case cmd::showHistory:
+        {
+            const std::string panel = info.commandID == cmd::showQueue ? "queue" : "history";
+            auto root = view.current();
+            const auto there = layout::find (root, panel);
+            layout::Node* tabs = there && ! there->empty() ? layout::at (root, layout::Path (there->begin(), there->end() - 1)) : nullptr;
+            // Behind another tab, it's brought in front; shown, it's taken out.
+            if (tabs && tabs->kind == layout::Node::Kind::tabs && tabs->tab != there->back()) tabs->tab = there->back();
+            else if (there ? ! layout::hide (root, panel) : ! layout::show (root, panel, "playlist", 0.35)) return true;
+            view.setLayout (root);
+            saveLayout();
+            commands.commandStatusChanged();
+            return true;
+        }
         case cmd::resetLayout: view.setLayout (layout::presets().front().root); saveLayout(); return true;
         case cmd::textBigger: case cmd::textSmaller:
         {

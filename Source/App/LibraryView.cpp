@@ -156,7 +156,9 @@ struct LibraryView::Column : public Component, private ListBoxModel
         m.addItem ("Play Next", [this]
         {
             const int p = owner.ctx.c.librarySelectionPlaylist();
-            for (int k = 0; k < (int) owner.ctx.c.playlists.lists[(size_t) p].items.size(); ++k) owner.ctx.c.addToQueue (p, k);
+            std::vector<int> every (owner.ctx.c.playlists.lists[(size_t) p].items.size());
+            for (size_t k = 0; k < every.size(); ++k) every[k] = (int) k;
+            owner.ctx.c.addToQueue (p, every);
         });
         m.showMenuAsync (PopupMenu::Options().withTargetComponent (&list).withMousePosition());
     }

@@ -15,6 +15,7 @@
 #include "LibraryScanner.h"
 #include "Player.h"
 #include "Playlists.h"
+#include "Plays.h"
 #include "Plugins.h"
 #include "ReplayGain.h"
 #include "Settings.h"
@@ -39,6 +40,7 @@ public:
     Settings settings;
     Library library;
     Playlists playlists;
+    Plays plays;                 // what's been listened to; changed through the functions below (0040)
     Player player;
     Plugins plugins;
     Jobs jobs;
@@ -54,6 +56,7 @@ public:
         virtual void playbackChanged() {}        // a track started, paused, stopped
         virtual void selectionChanged() {}
         virtual void messageChanged() {}
+        virtual void playsChanged() {}           // a song counted as played, or the history changed
     };
     void addListener (Listener* l) { listeners.add (l); }
     void removeListener (Listener* l) { listeners.remove (l); }
@@ -95,7 +98,22 @@ public:
         std::int64_t id;            // the queue's own name for it: the same track can be in it twice
     };
     std::deque<Queued> upNext;
-    void addToQueue (int playlist, int index);
+    void addToQueue (int playlist, int index) { addToQueue (playlist, std::vector<int> { index }); }
+    void addToQueue (int playlist, const std::vector<int>& indices, int at = -1);   // at -1: the end
+    // The queue put in another order, or some of it taken out, by its own names (0039).
+    void moveInQueue (const std::vector<std::int64_t>& ids, int to);                // before the one now at `to`
+    void removeFromQueue (const std::vector<std::int64_t>& ids);
+    void clearQueue();
+    void playQueued (std::int64_t id);                                              // now; the rest wait on
+
+    // Play counts and the history (0040). A song counts once enough of it has been heard.
+    bool countingPlays() const { return settings.getBool ("countPlays", true); }
+    void setCountingPlays (bool);
+    void clearHistory();
+    void removeFromHistory (const std::vector<Plays::Heard>&);
+    void resetPlays (const std::vector<std::string>& locations);
+    void playAgain (const std::string& location);                       // where it is in the playlist shown, or added
+    void queueAgain (const std::vector<std::string>& locations);
 
     rg::Settings replayGain;
     void setReplayGain (const rg::Settings&);
@@ -116,7 +134,9 @@ public:
     void sortPlaylist (int playlist, const std::string& pattern, bool descending);
     void shufflePlaylist (int playlist);
     void playlistEdited (int playlist);          // after any change to its items
-    void refreshAutoPlaylists();
+    // `byPlays`: only those that ask about plays, and not the one playing: its order isn't changed by its own songs (0040).
+    void refreshAutoPlaylists (bool byPlays = false);
+    int newAutoPlaylist (const juce::String& name, const std::string& query);
     // "Library Selection": what the library browser shows, as foobar's.
     int librarySelectionPlaylist();
     bool exportPlaylist (int playlist, const juce::File&);
@@ -193,6 +213,16 @@ private:
     std::unordered_map<std::string, double> measuredGain;   // dB, scanned on the fly
     std::set<std::string> measuring;
     std::optional<Track> nowTrack;
+    std::int64_t nowToken = 0;        // the play being heard, for counting: from when, how long it is, and whether it's counted
+    std::int64_t nowSince = 0;
+    double nowFrom = 0, nowLength = 0;
+    bool nowCounted = false;
+    void countHeard();
+    void playsHaveChanged (const std::vector<std::string>& locations);
+    std::pair<int, int> placeOf (const std::string& location);
+    int heldBack = -1;                // the playlist playing, if plays have changed what it holds since
+    bool playsDirty = false;
+    bool savePlays();
     bool quitting = false;
     double startedAt = juce::Time::getMillisecondCounterHiRes() / 1000.0;
     int saveCountdown = 0;
@@ -214,6 +244,9 @@ private:
     void prepareNext();               // tells the player what follows the track it last asked about
     std::int64_t asking = 0;          // that track's token
     void leaveQueue (std::int64_t id);
+    void queueChanged();
+    bool takeBack();                  // the next, if it's being read already and isn't the queue's first any more
+    std::int64_t given = 0;           // what the player was last told follows: its id in the queue, 0 if it's the playlist's
     std::int64_t nextQueued = 1;
     void cantPlay (const Player::Event&);
     int failures = 0;                 // tracks in a row that couldn't be played, and what was said of the first

@@ -40,6 +40,8 @@ struct Track
     std::int64_t fileSize = 0;
     std::int64_t modified = 0;  // ms since 1970, for the library's rescans
     std::int64_t added = 0;     // ms since 1970, when the library first saw it
+    int plays = 0;              // how often it's been played, and when: kept by Plays, not with the track (0040)
+    std::int64_t firstPlayed = 0, lastPlayed = 0;
 
     // The first value of a tag, or "".
     std::string first (const std::string& name) const;
@@ -78,5 +80,7 @@ bool isArchiveExtension (std::string_view fileNameOrExt);
 
 // "4:05", "1:02:03".
 std::string formatTime (double seconds);
+// A moment (ms since 1970) in the time here: "2026-12-31 14:05"; "" for 0.
+std::string localTime (std::int64_t ms);
 
 } // namespace kp

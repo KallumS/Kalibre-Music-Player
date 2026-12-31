@@ -91,6 +91,8 @@ add_library(KPApp STATIC
     Source/App/Commands.cpp
     Source/App/Panels.cpp
     Source/App/PlaylistView.cpp
+    Source/App/QueueView.cpp
+    Source/App/HistoryView.cpp
     Source/App/LibraryView.cpp
     Source/App/Visualisers.cpp
     Source/App/TransportBar.cpp

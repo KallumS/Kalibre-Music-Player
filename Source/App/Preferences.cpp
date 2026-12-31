@@ -49,6 +49,9 @@ public:
         sends.setToggleState (ctx.c.settings.getBool ("librarySendsSelection", true), dontSendNotification);
         sends.onClick = [this] { ctx.c.settings.set ("librarySendsSelection", sends.getToggleState()); };
         addAndMakeVisible (sends);
+        counts.setToggleState (ctx.c.countingPlays(), dontSendNotification);
+        counts.onClick = [this] { ctx.c.setCountingPlays (counts.getToggleState()); };
+        addAndMakeVisible (counts);
         ctx.c.addListener (this);
     }
     ~LibraryPage() override { ctx.c.removeListener (this); }
@@ -61,12 +64,13 @@ public:
         String status = String ((int) ctx.c.library.shown()) + " tracks.";
         if (const auto kept = ctx.c.library.size() - ctx.c.library.shown(); kept > 0) status << " " << (int) kept << " in folders not available.";
         if (ctx.c.scanStatus.isNotEmpty()) status << " " << ctx.c.scanStatus;
-        g.drawText (status, getLocalBounds().reduced (12).removeFromBottom (theme::px (50)).removeFromTop (theme::px (24)), Justification::centredLeft);
+        g.drawText (status, getLocalBounds().reduced (12).removeFromBottom (theme::px (76)).removeFromTop (theme::px (24)), Justification::centredLeft);
     }
     void resized() override
     {
         auto r = getLocalBounds().reduced (12);
         r.removeFromTop (theme::px (28));
+        counts.setBounds (r.removeFromBottom (theme::px (26)));
         sends.setBounds (r.removeFromBottom (theme::px (26)));
         r.removeFromBottom (theme::px (24));
         auto b = r.removeFromBottom (theme::px (30));
@@ -80,6 +84,7 @@ private:
     ListBox list;
     theme::HouseButton add { String::fromUTF8 ("Add a Folder\xe2\x80\xa6") }, remove { "Remove" }, again { "Rescan" };
     ToggleButton sends { "Fill the Library Selection playlist from the library" };
+    ToggleButton counts { "Count plays and keep a listening history" };
     std::unique_ptr<FileChooser> chooser;
     int getNumRows() override { return (int) ctx.c.library.folders.size(); }
     void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override

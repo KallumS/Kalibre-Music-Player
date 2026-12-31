@@ -63,6 +63,8 @@ public:
     std::int64_t currentToken() const;
     double position() const;
     double length() const;
+    // Seconds of music sent out so far: not pauses, nor what a move in the song passed over (0040).
+    double secondsHeard() const { return sent.load(); }
 
     struct Event
     {
@@ -101,6 +103,8 @@ public:
     void renderForTest (float* left, float* right, int frames);
     void prepareForTest (double rate, int block);
     int bufferedFrames() const { return fifo.getNumReady(); }
+    // The tests' listener reads as a device does: the buffer is emptied where it's read, never on the decoding thread.
+    void deviceForTest() { callbackRunning = true; }
 
 private:
     // Commands to the decoding thread.
@@ -134,10 +138,13 @@ private:
     juce::AbstractFifo fifo { fifoFrames };
     std::vector<float> fifoData;
     std::atomic<std::int64_t> writtenFrames { 0 }, readFrames { 0 };
+    std::int64_t heldAt = -1;               // what's heard as the buffer's emptied, or -1 (with segmentLock)
+    std::int64_t heardFrames() const { return heldAt >= 0 ? heldAt : readFrames.load(); }
     std::atomic<int> flushAsked { 0 }, flushDone { 0 };
     std::atomic<std::int64_t> endAt { -1 };         // the stream ends when this has been read
     std::atomic<bool> paused { false }, active { false }, callbackRunning { false };
     std::atomic<double> deviceRate { 48000 };
+    std::atomic<double> sent { 0 };                 // (only the audio thread writes it)
     std::atomic<int> deviceBlock { 512 };
 
     // Where each track starts in the stream (decoding thread and window only).

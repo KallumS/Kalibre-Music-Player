@@ -3,6 +3,8 @@
     name the layout uses and a title shown when editing the layout.
 
       playlist        the playlists, as tabs, and the chosen one's tracks
+      queue           what's queued to play next, in order
+      history         what's been played, the latest first
       library         search and browse the library by artist, album, year, genre
       album art       the cover of what's playing (or chosen)
       now playing     what's playing, in words (a title-formatting pattern)
@@ -35,6 +37,9 @@ struct PanelType
 const std::vector<PanelType>& panelTypes();
 juce::String panelTitle (const std::string& name);
 std::unique_ptr<juce::Component> makePanel (const std::string& name, Context&);
+
+// What the playlist's rows are called as they're dragged, so the queue takes them too.
+inline const juce::String playlistRows = "kalibre-player-rows";
 
 // A panel's ground and a heading, drawn the same everywhere.
 void paintPanel (juce::Graphics&, juce::Component&, const juce::String& title = {});

@@ -1,6 +1,6 @@
 # Features
 
-What was asked for, and where it stands (0.5.1). ✅ done, and tested
+What was asked for, and where it stands (0.7.0). ✅ done, and tested
 automatically on CI; 🟡 done and built on every system, but no automated test
 can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 
@@ -18,6 +18,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 | 🟡 VST3 and AU | JUCE's hosting, scanned in Preferences > Plug-ins (a crashing plug-in is skipped next scan), chained after the EQ, editors in their own windows (closed, the plug-in told, before the chain changes: 0022), settings kept. One whose output stops being valid is passed over and reset (0027; tested with a made-up plug-in). |
 | ✅ Changing sample rate | One long filter for playing and converting (0028). Test: tones to 20 kHz keep their level, and nothing audible is added. |
 | ✅ Play Next, Stop After This Track | One queue, each song in it until it's heard (0035). Tested through whole songs, in their last moments and with crossfade. |
+| ✅ Queue panel | What's queued, in order: dragged, added to, taken out of, played from (0039). Tested through whole songs and in their last moments; dragging with a real mouse is 🟡. |
 | ✅ Oscilloscope, goniometer | Also spectrum, peak/RMS meter and R128 loudness. Seen in the renders. |
 
 ## Library, tagging and files
@@ -25,6 +26,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 | | |
 |---|---|
 | ✅ Copies of the library and playlists | Seven days, and the save before the last; a damaged file comes back from the newest that's whole (0037). |
+| ✅ Play counts and history | Counted once half a song, or four minutes, is heard; a column, queries, patterns, autoplaylists, add-ons and the History panel (0040). Tested through whole songs, skipped, paused, moved on in, repeated and shuffled; kept through a restart, new tags, a new name and a folder put back. |
 | ✅ Watched folders | FSEvents on the Mac (🟡), a timer elsewhere; rescans read only what changed. Tests: a folder added is scanned into the library; one that's away (a drive unplugged) keeps its tracks and dates, and is noticed when it's back (0024). |
 | ✅ Queries and browsing | foobar2000's query syntax (HAS, IS, GREATER, LESS, EQUAL, AFTER, BEFORE, MISSING, PRESENT, DURING LAST, NOT/AND/OR, SORT BY); three facet columns, each any field. Autoplaylists. 36 core tests. |
 | ✅ Batch tagging | Tag editor for many tracks (<multiple values>), tags from file names, track numbering. Tags tested in nine formats. |

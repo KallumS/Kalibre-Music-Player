@@ -65,6 +65,7 @@ private:
     bool sortedForward = true;
 
     void playlistsChanged() override;
+    void playsChanged() override { table.repaint(); }
     void libraryChanged() override { table.repaint(); }
     void playbackChanged() override { table.repaint(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
@@ -87,6 +88,7 @@ private:
     juce::var getDragSourceDescription (const juce::SparseSet<int>&) override;
     juce::String getCellTooltip (int row, int column) override;
     void columnMenu();
+    void addColumn (const juce::String& name, const juce::String& pattern, int width);
     void rowMenu();
     void tabMenu (int index);
     void editColumn (int index);

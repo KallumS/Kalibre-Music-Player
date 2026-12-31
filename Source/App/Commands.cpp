@@ -65,6 +65,7 @@ void describe (juce::CommandID id, juce::ApplicationCommandInfo& info)
         case rgAlbum: set ("Scan ReplayGain as Albums", "Edit", "Measure each album's and track's loudness and keep it in their tags"); break;
         case rgRemove: set ("Remove ReplayGain Tags", "Edit", {}); break;
         case queueSelected: set ("Play Next", "Edit", "Queue the chosen tracks after this one"); key ('q', 0); break;
+        case resetPlays: set ("Reset Play Counts" + dots, "Edit", "The chosen tracks as if they'd never been played"); break;
         case showInFinder: set (platform::words().showInFiles, "Edit", {}); key ('r', cmd | shift); break;
         case copyLocations: set ("Copy File Paths", "Edit", {}); key ('c', cmd | alt); break;
 
@@ -95,6 +96,8 @@ void describe (juce::CommandID id, juce::ApplicationCommandInfo& info)
 
         case editLayout: set ("Edit Layout", "View", "Rearrange the window's panels"); key ('e', cmd); break;
         case miniPlayer: set ("Mini Player", "View", "The window as a small strip: what's playing and the transport"); key ('m', cmd | shift); break;
+        case showQueue: set ("Queue", "View", "The tracks queued to play next, in a panel beside the playlist"); key ('u', cmd); break;
+        case showHistory: set ("History", "View", "What's been played, the latest first, in a panel beside the playlist"); key ('y', cmd); break;
         case resetLayout: set ("Back to the First Layout", "View", {}); break;
         case themeManager: set ("Theme Manager" + dots, "View", "Every theme, and making one of your own"); break;
         case textBigger: set ("Bigger Text", "View", {}); key ('=', cmd); break;

@@ -8,7 +8,6 @@ using namespace juce;
 
 namespace
 {
-const String dragTag = "kalibre-player-rows";
 String u8 (const std::string& s) { return String::fromUTF8 (s.c_str()); }
 
 } // namespace
@@ -24,6 +23,7 @@ std::vector<PlaylistView::Column> PlaylistView::defaultColumns()
         { "Year", "%year%", 54 },
         { "Length", "%length%", 64 },
         { "Codec", "%codec%[ %bitrate%]", 90 },
+        { "Plays", "%play_count%", 54 },
     };
 }
 
@@ -191,7 +191,7 @@ void PlaylistView::paintCell (Graphics& g, int row, int column, int w, int h, bo
     const auto text = u8 (tf::format (col.pattern.toStdString(), t, row + 1, (int) items.size()));
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints, playingRow));
-    const bool right = col.pattern.contains ("length") || col.pattern.contains ("tracknumber") || col.pattern.contains ("bitrate");
+    const bool right = col.pattern.contains ("length") || col.pattern.contains ("tracknumber") || col.pattern.contains ("bitrate") || col.pattern.contains ("play_count");
     g.drawText (text, 6, 0, w - 12, h, right && ! col.pattern.contains ("codec") ? Justification::centredRight : Justification::centredLeft, true);
 }
 
@@ -245,7 +245,7 @@ void PlaylistView::mouseDown (const MouseEvent& e)
     if (e.eventComponent == &table.getHeader() && e.mods.isPopupMenu()) columnMenu();
 }
 
-var PlaylistView::getDragSourceDescription (const SparseSet<int>&) { return dragTag; }
+var PlaylistView::getDragSourceDescription (const SparseSet<int>&) { return playlistRows; }
 
 int PlaylistView::rowAt (int y)
 {
@@ -256,7 +256,7 @@ int PlaylistView::rowAt (int y)
     return local - bounds.getY() > bounds.getHeight() / 2 ? row + 1 : row;
 }
 
-bool PlaylistView::isInterestedInDragSource (const SourceDetails& d) { return d.description.toString() == dragTag; }
+bool PlaylistView::isInterestedInDragSource (const SourceDetails& d) { return d.description.toString() == playlistRows; }
 void PlaylistView::itemDragMove (const SourceDetails& d) { dropAt = rowAt (d.localPosition.y); repaint(); }
 
 void PlaylistView::itemDropped (const SourceDetails& d)
@@ -297,6 +297,7 @@ void PlaylistView::rowMenu()
     files.addCommandItem (cm, cmd::copyLocations);
     m.addSubMenu ("Files", files);
     m.addCommandItem (cm, cmd::convert);
+    m.addCommandItem (cm, cmd::resetPlays);
     PopupMenu rgm;
     rgm.addCommandItem (cm, cmd::rgTrack);
     rgm.addCommandItem (cm, cmd::rgAlbum);
@@ -354,12 +355,28 @@ void PlaylistView::editColumn (int index)
     }), true);
 }
 
+void PlaylistView::addColumn (const String& name, const String& pattern, int width)
+{
+    saveColumns();   // as they've been moved and sized
+    auto xml = ctx.c.settings.getXml ("columns");
+    if (! xml) return;
+    auto* e = xml->createNewChildElement ("Column");
+    e->setAttribute ("name", name);
+    e->setAttribute ("pattern", pattern);
+    e->setAttribute ("width", width);
+    ctx.c.settings.setXml ("columns", xml.get());
+    rebuildColumns();
+    table.updateContent();
+}
+
 void PlaylistView::columnMenu()
 {
     auto& h = table.getHeader();
     const int id = h.getColumnIdAtX (h.getMouseXYRelative().x);
     PopupMenu m;
     m.addItem (String::fromUTF8 ("Add a Column\xe2\x80\xa6"), [this] { editColumn (-1); });
+    m.addItem ("Add Plays", [this] { addColumn ("Plays", "%play_count%", 54); });
+    m.addItem ("Add Last Played", [this] { addColumn ("Last Played", "[%last_played%]", 130); });
     if (id > 0)
     {
         m.addItem (String::fromUTF8 ("Change \xe2\x80\x9c") + columns[(size_t) id - 1].name + String::fromUTF8 ("\xe2\x80\x9d\xe2\x80\xa6"), [this, id] { editColumn (id - 1); });

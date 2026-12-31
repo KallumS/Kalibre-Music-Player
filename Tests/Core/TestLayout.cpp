@@ -57,3 +57,30 @@ TEST ("layout (0037): a damaged one isn't thrown at the player")
     auto n = kp::layout::fromJson (R"({"tabs":[{"panel":"playlist"},{"panel":"library"}],"tab":"x"})");
     CHECK (n.has_value());
 }
+
+TEST ("layout: a panel shown beside another and hidden again leaves the layout as it was, in every preset (0039)")
+{
+    for (auto& preset : presets())
+    {
+        auto root = preset.root;
+        tidy (root);
+        const auto before = toJson (root);
+        CHECK (! find (root, "queue"));
+        CHECK (show (root, "queue", "playlist", 0.35));
+        CHECK (! show (root, "queue", "playlist", 0.35));
+        const auto at = find (root, "queue");
+        CHECK (at.has_value());
+        CHECK (hide (root, "queue"));
+        CHECK (! hide (root, "queue"));
+        const auto after = fromJson (toJson (root));
+        CHECK (after.has_value() && panels (*after) == panels (*fromJson (before)));
+    }
+    // Beside tabs, not in one of them; and with no playlist, beside the first panel.
+    auto tabs = Node::of ("library");
+    addTab (tabs, {}, "playlist");
+    CHECK (show (tabs, "queue", "playlist", 0.35));
+    CHECK_EQ (find (tabs, "queue")->size(), (size_t) 1);
+    auto alone = Node::of ("library");
+    CHECK (show (alone, "queue", "playlist", 0.35));
+    CHECK_EQ (alone.sizes[1], 0.35);
+}

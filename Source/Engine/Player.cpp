@@ -91,7 +91,7 @@ void Player::setGain (std::int64_t token, double gain)
 std::int64_t Player::currentToken() const
 {
     std::lock_guard<std::mutex> g (segmentLock);
-    const auto read = readFrames.load();
+    const auto read = heardFrames();
     std::int64_t token = 0;
     for (auto& s : segments) if (s.startFrame <= read) token = s.token;
     return active.load() ? token : 0;
@@ -100,7 +100,7 @@ std::int64_t Player::currentToken() const
 double Player::position() const
 {
     std::lock_guard<std::mutex> g (segmentLock);
-    const auto read = readFrames.load();
+    const auto read = heardFrames();
     const Segment* cur = nullptr;
     for (auto& s : segments) if (s.startFrame <= read) cur = &s;
     if (! cur) return 0;
@@ -111,7 +111,7 @@ double Player::position() const
 double Player::length() const
 {
     std::lock_guard<std::mutex> g (segmentLock);
-    const auto read = readFrames.load();
+    const auto read = heardFrames();
     double len = 0;
     for (auto& s : segments) if (s.startFrame <= read) len = s.length;
     return len;
@@ -128,7 +128,7 @@ std::vector<Player::Event> Player::poll()
     // Which track is heard, from where the audio thread has read to.
     {
         std::lock_guard<std::mutex> g (segmentLock);
-        const auto read = readFrames.load();
+        const auto read = heardFrames();
         while (segments.size() > 1 && segments[1].startFrame <= read) segments.pop_front();
         if (! segments.empty() && segments.front().startFrame <= read && segments.front().token != lastStartedToken)
         {
@@ -195,6 +195,12 @@ void Player::addSegment (const Slot& s, std::int64_t at, double startSeconds)
 
 void Player::flush()
 {
+    // Emptying the buffer isn't hearing it: until it's done, what's heard is what was heard as it began. The
+    // next song's start, or the end, may be in there, and the window would take it as come (0039).
+    {
+        std::lock_guard<std::mutex> g (segmentLock);
+        heldAt = readFrames.load();
+    }
     const int asked = ++flushAsked;
     // The audio thread empties the buffer at its next block; without one running, it's emptied here.
     for (int waited = 0; flushDone.load() != asked; ++waited)
@@ -211,6 +217,7 @@ void Player::flush()
     std::lock_guard<std::mutex> g (segmentLock);
     segments.clear();
     endAt = -1;
+    heldAt = -1;
 }
 
 void Player::handle (const Command& c)
@@ -254,16 +261,19 @@ void Player::handle (const Command& c)
             return;
         case Command::Kind::endAfter:
         {
+            // The one heard now: the next may have begun since the window asked.
+            Item heard = c.item;
+            if (const auto token = currentToken()) heard.token = token;
             if (! now)
             {
                 // Read to the end: of this one, with nothing after it, or of a short one after it.
                 std::lock_guard<std::mutex> g (segmentLock);
-                if (segments.empty() || segments.back().token == c.item.token) return;
+                if (segments.empty() || segments.back().token == heard.token) return;
             }
             const bool fading = crossfadeAt >= 0 && after;
-            if (fading && after->item.token == c.item.token) return;   // the one faded into: it asks for its next after
+            if (fading && after->item.token == heard.token) return;   // the one faded into: it asks for its next after
             // The next is in the sound already: this one is read again from where it's heard, without it.
-            if (fading || ! now || now->item.token != c.item.token) handle ({ Command::Kind::seek, c.item, position() });
+            if (fading || ! now || now->item.token != heard.token) handle ({ Command::Kind::seek, heard, position() });
             nextItem.reset();
             after.reset();
             crossfadeAt = -1;
@@ -645,6 +655,7 @@ void Player::renderForTest (float* outL, float* outR, int frames)
             for (int i = 0; i < n2; ++i) { l[n1 + i] = fifoData[(size_t) (s2 + i) * 2]; r[n1 + i] = fifoData[(size_t) (s2 + i) * 2 + 1]; }
             fifo.finishedRead (n1 + n2);
             readFrames += n1 + n2;
+            sent = sent.load() + (n1 + n2) / deviceRate.load();
             // Pausing and resuming fade over 20 ms.
             const float step = 1.0f / (float) (0.02 * deviceRate.load());
             for (int i = 0; i < n; ++i)

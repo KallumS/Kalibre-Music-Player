@@ -122,6 +122,47 @@ TEST ("player: seeking, and position follows")
     CHECK (! p.isPlaying());
 }
 
+// The buffer holds the next song's start, or the end, before they're heard. Emptying it isn't hearing it (0039).
+TEST ("player: going back in a song's last moments, neither the next song nor the end is said to have come")
+{
+    auto a = ramp ("backA.wav", 96000, 0.0f, 1.0f), b = ramp ("backB.wav", 96000, 0.0f, 1.0f);
+    for (const bool last : { false, true })
+    {
+        Player p;
+        p.prepareForTest (48000, 512);
+        p.deviceForTest();
+        p.play ({ a.getFullPathName().toStdString(), 1, 1.0 });
+        std::vector<float> l (512), r (512);
+        bool asked = false;
+        int wrong = 0;
+        // The window's side, looking as often as it can.
+        auto look = [&]
+        {
+            for (auto& e : p.poll())
+            {
+                if (e.kind == Player::Event::Kind::wantsNext && e.token == 1)
+                    p.setNext (last ? std::nullopt : std::optional<Player::Item> ({ b.getFullPathName().toStdString(), 2, 1.0 }));
+                if (e.kind == Player::Event::Kind::wantsNext && e.token == 2) asked = true;
+                if (e.kind == Player::Event::Kind::ended || (e.kind == Player::Event::Kind::started && e.token == 2)) ++wrong;
+            }
+            if (p.currentToken() == 2) ++wrong;
+        };
+        const auto end = juce::Time::getMillisecondCounter() + 20000;
+        auto until = [&] (std::function<bool()> done) { while (! done() && juce::Time::getMillisecondCounter() < end) look(); return done(); };
+        for (int k = 0; k < 40; ++k)
+        {
+            // Heard to 1.6 s of 2, with the next, or the end, read already.
+            CHECK (until ([&] { if (p.position() < 1.6 && p.bufferedFrames() > 0) p.renderForTest (l.data(), r.data(), 512); return p.position() >= 1.6; }));
+            const int left = 96000 - (int) (p.position() * 48000);
+            CHECK (until ([&] { return last ? p.bufferedFrames() >= left - 1 : asked && p.bufferedFrames() > left; }));
+            asked = false;
+            p.seek (1.2);
+            CHECK (until ([&] { p.renderForTest (l.data(), r.data(), 0); return p.position() < 1.3 && p.bufferedFrames() > 4096; }));
+        }
+        CHECK_EQ (wrong, 0);
+    }
+}
+
 TEST ("player: the equaliser at 0 dB and the volume at 0 dB leave the sound alone")
 {
     auto a = test::write ("neutral.wav", test::fmt ("wav", 24), 48000, 20000, [] (int c, int i) { return test::sine (c, i, 48000.0); });

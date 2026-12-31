@@ -43,6 +43,9 @@ public:
     // A file renamed or moved: its track keeps its place and its added time.
     bool move (const std::string& from, const std::string& to);
 
+    // How often a track's been played, as Plays has it (0040). Not kept with the library.
+    void setPlays (const Track&);
+
     // The indices of the tracks a query matches, sorted as it says (or by the default pattern).
     std::vector<size_t> search (const Query&, const std::string& defaultSort = defaultSortPattern()) const;
     static const std::string& defaultSortPattern();

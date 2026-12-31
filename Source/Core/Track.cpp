@@ -1,6 +1,7 @@
 #include "Track.h"
 
 #include <algorithm>
+#include <ctime>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -178,6 +179,21 @@ std::string formatTime (double seconds)
     char buf[32];
     if (h > 0) std::snprintf (buf, sizeof buf, "%lld:%02lld:%02lld", h, m, s);
     else std::snprintf (buf, sizeof buf, "%lld:%02lld", m, s);
+    return buf;
+}
+
+std::string localTime (std::int64_t ms)
+{
+    if (ms <= 0) return {};
+    const auto s = (std::time_t) (ms / 1000);
+    std::tm tm {};
+   #if defined (_WIN32)
+    localtime_s (&tm, &s);
+   #else
+    localtime_r (&s, &tm);
+   #endif
+    char buf[32];
+    std::strftime (buf, sizeof buf, "%Y-%m-%d %H:%M", &tm);
     return buf;
 }
 

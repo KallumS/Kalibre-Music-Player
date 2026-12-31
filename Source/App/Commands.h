@@ -29,8 +29,8 @@ enum : juce::CommandID
     // Help
     about, titleFormatHelp, queryHelp, addonsHelp,
     // Added later go here, after the rest: kept shortcuts name commands by number.
-    miniPlayer, themeManager,
-    last = themeManager
+    miniPlayer, themeManager, showQueue, showHistory, resetPlays,
+    last = resetPlays
 };
 
 const juce::Array<juce::CommandID>& all();
