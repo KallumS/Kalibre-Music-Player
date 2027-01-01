@@ -1220,12 +1220,15 @@ TEST ("exclusive output (0043): the output's taken as music plays, kept from son
         CHECK_EQ (did, juce::String ("T"));
         p.c.pause();
         p.ear.settle();
+        test::waitFor ([&] { return did == "TL"; });   // at the player's next tick, however busy the computer
         CHECK_EQ (did, juce::String ("TL"));
         p.c.play();
         p.ear.settle();
+        test::waitFor ([&] { return did == "TLT"; });   // at the player's next tick, however busy the computer
         CHECK_EQ (did, juce::String ("TLT"));
         p.c.stop();
         p.ear.settle();
+        test::waitFor ([&] { return did == "TLTL"; });   // at the player's next tick, however busy the computer
         CHECK_EQ (did, juce::String ("TLTL"));
 
         // One that can't be taken: said, once for each time it's played, and the music's heard.
