@@ -110,7 +110,7 @@ private:
 };
 
 //==============================================================================
-class PlaybackPage : public Component
+class PlaybackPage : public Component, private Timer
 {
 public:
     explicit PlaybackPage (Context& x) : ctx (x), device (x.c.devices, 0, 0, 2, 2, false, false, true, false)
@@ -152,13 +152,21 @@ public:
         crossfade.setValue (ctx.c.player.crossfadeSeconds.load(), dontSendNotification);
         crossfade.onValueChange = [this] { ctx.c.setCrossfade (crossfade.getValue()); };
         addAndMakeVisible (crossfade);
+        match.setToggleState (ctx.c.matchingRates(), dontSendNotification);
+        match.onClick = [this] { ctx.c.setMatchingRates (match.getToggleState()); timerCallback(); };
+        addAndMakeVisible (match);
+        timerCallback();
+        startTimerHz (4);
     }
     void paint (Graphics& g) override
     {
         g.fillAll (theme::ground);
         auto r = getLocalBounds().reduced (12);
         heading (g, r.removeFromTop (theme::px (22)), "Output");
-        r.removeFromTop (theme::px (210));
+        r.removeFromTop (theme::px (210 + 26));
+        g.setColour (theme::textSecondary);
+        g.setFont (theme::font (theme::smallPoints));
+        g.drawFittedText (path, r.removeFromTop (theme::px (40)).reduced (0, 2), Justification::topLeft, 2);
         heading (g, r.removeFromTop (theme::px (22)), "ReplayGain");
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
@@ -167,6 +175,7 @@ public:
         r.removeFromTop (theme::px (60));
         heading (g, r.removeFromTop (theme::px (22)), "Crossfade");
         g.setColour (theme::textSecondary);
+        g.setFont (theme::font (theme::smallPoints));
         g.drawText ("Between tracks (0: gapless)", r.removeFromTop (theme::px (30)).removeFromLeft (theme::px (170)), Justification::centredLeft);
     }
     void resized() override
@@ -174,6 +183,8 @@ public:
         auto r = getLocalBounds().reduced (12);
         r.removeFromTop (theme::px (22));
         device.setBounds (r.removeFromTop (theme::px (210)));
+        match.setBounds (r.removeFromTop (theme::px (26)));
+        r.removeFromTop (theme::px (40));
         r.removeFromTop (theme::px (22));
         auto row = [&] { return r.removeFromTop (theme::px (30)).withTrimmedLeft (theme::px (170)).reduced (0, 3); };
         mode.setBounds (row().removeFromLeft (theme::px (300)));
@@ -191,6 +202,22 @@ private:
     AudioDeviceSelectorComponent device;
     ComboBox mode;
     Slider withTags, withoutTags, crossfade;
+    ToggleButton match { "Change the output to each song's sample rate" };
+    String path;
+    void timerCallback() override
+    {
+        auto now = ctx.c.soundPath();
+        if (ctx.c.matchingRates() && ctx.c.outputRates().size() < 2)
+        {
+            now = "This output has only one rate, so songs at others are converted.";
+           #if JUCE_WINDOWS
+            now << " Choose Windows Audio (Exclusive Mode) above for more.";
+           #endif
+        }
+        if (now == path) return;
+        path = now;
+        repaint();
+    }
     ToggleButton clip { "Prevent clipping" }, scan { "Measure queued tracks without ReplayGain" };
 };
 

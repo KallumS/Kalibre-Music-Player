@@ -47,6 +47,8 @@ file / archive entry ──► Sources::open ──► Decoder (FFmpeg + swresam
   0; change `plays` through the controller, which tells the rest (0040).
 - Tags and names are changed only through `changeTags` and `moveFiles`: a file
   written any other way can't be undone (0041).
+- The player never changes the output's rate itself: it holds the song and asks the
+  window (`wantsRate`), which always answers (`rateSettled`), or nothing plays (0042).
 
 ## Rules easy to break
 

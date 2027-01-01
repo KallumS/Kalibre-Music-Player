@@ -5,6 +5,20 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.9.0 (1 January 2027)
+
+- **The output can change to each song's sample rate** (Preferences > Playback),
+  so nothing's converted. Off at first; the output's own rate is put back when
+  the player quits (0042).
+- **Preferences says what changes the sound** of the song playing, or that nothing
+  does.
+- Changing the output's rate in the middle of a song no longer moves it to
+  another place.
+- The volume put back to 0 dB leaves the sound exactly as it is in the file; it
+  stopped a hair short.
+- A song played the moment it's added from outside the library shows its tags, and
+  has its ReplayGain, once they've been read.
+
 ## 0.8.0 (31 December 2026)
 
 - **Undo and Redo** (Edit menu, Command-Z and Command-Shift-Z) for tag changes

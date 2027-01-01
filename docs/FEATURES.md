@@ -1,6 +1,6 @@
 # Features
 
-What was asked for, and where it stands (0.8.0). ✅ done, and tested
+What was asked for, and where it stands (0.9.0). ✅ done, and tested
 automatically on CI; 🟡 done and built on every system, but no automated test
 can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 
@@ -16,6 +16,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 | ✅ Equaliser | Ten bands, presets, preamp. Test: at 0 dB it leaves the sound exactly alone. |
 | ✅ Crossfade | Equal-power, 0–12 s, on automatic track changes. Test: two 1 s tracks with 0.5 s crossfade last 1.5 s. Manual skips cut (with a 20 ms fade on pause). |
 | 🟡 VST3 and AU | JUCE's hosting, scanned in Preferences > Plug-ins (a crashing plug-in is skipped next scan), chained after the EQ, editors in their own windows (closed, the plug-in told, before the chain changes: 0022), settings kept. One whose output stops being valid is passed over and reset (0027; tested with a made-up plug-in). |
+| ✅ The output at each song's rate | Off at first (0042). Tests: songs at 44.1, 48, 96 and 192 kHz each come out exactly as they are in the file, in turn; a rate refused; the rate put back. Not tried with a real output. |
 | ✅ Changing sample rate | One long filter for playing and converting (0028). Test: tones to 20 kHz keep their level, and nothing audible is added. |
 | ✅ Play Next, Stop After This Track | One queue, each song in it until it's heard (0035). Tested through whole songs, in their last moments and with crossfade. |
 | ✅ Queue panel | What's queued, in order: dragged, added to, taken out of, played from (0039). Tested through whole songs and in their last moments; dragging with a real mouse is 🟡. |

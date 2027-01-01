@@ -15,6 +15,7 @@ one first.
 | [31 December 2026](2026-12-31-queue-panel.md) | The queue panel (0.6.0) |
 | [31 December 2026](2026-12-31-play-counts.md) | Play counts and the history (0.7.0) |
 | [31 December 2026](2026-12-31-undo.md) | Undo for tags and renaming (0.8.0) |
+| [1 January 2027](2027-01-01-exact-output.md) | The output at each song's own rate (0.9.0) |
 
 **The first conversation, whole**: [2026-11-25-chat-history.md](2026-11-25-chat-history.md):
 every message from 25 to 29 November and what was done, ending with the
