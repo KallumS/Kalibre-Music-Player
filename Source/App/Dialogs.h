@@ -32,6 +32,7 @@ void convert (Context&, const std::vector<std::string>& locations);
 void rip (Context&, const AudioCdDisc&);
 void preferences (Context&, int tab = 0);
 void addons (Context&);
+void findDuplicates (Context&); // DuplicatesView.cpp (0044)
 void themeManager (Context&);   // ThemeManager.cpp (0033)
 void text (const juce::String& title, const juce::String& body);
 

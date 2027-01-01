@@ -1296,3 +1296,127 @@ TEST ("exclusive output (0043): a real output, taken and let go of, at every rat
     devices.removeAudioCallback (&player);
 }
 #endif
+
+//==============================================================================
+#include "DuplicatesView.h"
+
+namespace
+{
+// A library with copies in it, and a bin of its own in place of the Trash.
+struct Copies
+{
+    explicit Copies (const juce::String& name) : music (place (name + "-music")), bin (place (name + "-bin")), c (place (name), false)
+    {
+        bin.createDirectory();
+        c.moveToTrash = [this] (const juce::File& f) { return f.moveFileTo (bin.getChildFile (f.getFileName())); };
+        make (name, "best.flac", "flac", 16, 0, "So What");
+        make (name, "again.wav", "wav", 16, 0, "Something else");      // the same sound, under another name
+        make (name, "small.mp3", "mp3", 16, 0, "so what!");            // the same song, packed smaller
+        make (name, "other.flac", "flac", 16, 1, "Blue in Green");     // as long, and not the same
+        c.addFolder (music);
+        CHECK (test::waitFor ([&] { return c.library.size() == 4 && ! c.scanning(); }));
+    }
+    void make (const juce::String& name, const juce::String& file, const char* format, int bits, int which, const char* title)
+    {
+        const auto l = at (test::write ("reliable/" + name + "-music/" + file, test::fmt (format, bits), 48000, 96000,
+                                        [which] (int ch, int i) { return test::sine (ch, i + which * 7, 48000.0) * 0.5f; }));
+        juce::String error;
+        CHECK (tagio::write (l, { { "title", { title } }, { "artist", { "Miles Davis" } } }, error));
+    }
+    std::string file (const char* name) { return at (music.getChildFile (name)); }
+    juce::String names (const DuplicatesView& v)
+    {
+        juce::StringArray out;
+        for (auto& g : v.groups) { juce::StringArray s; for (auto& l : g) s.add (juce::File (juce::String (l)).getFileName()); out.add (s.joinIntoString (" ")); }
+        return out.joinIntoString ("; ");
+    }
+    juce::File music, bin;
+    Controller c;
+};
+} // namespace
+
+TEST ("duplicates (0044): found by title, artist and length, and by what's heard, whatever the tags")
+{
+    Copies x ("dup-find");
+    MainComponent main (x.c);
+    DuplicatesView v (main.ctx);
+    CHECK_EQ (x.names (v), juce::String ("best.flac small.mp3"));
+    CHECK_EQ (v.statusText(), juce::String ("1 song, 1 extra copy."));
+    CHECK (v.ticked().empty());          // nothing's ticked until it's asked for
+    v.look (DuplicatesView::By::sound);
+    CHECK (v.looking());
+    CHECK (test::waitFor ([&] { return ! v.looking(); }, 20000));
+    CHECK_EQ (x.names (v), juce::String ("again.wav best.flac"));
+    // Heard once, it isn't read again.
+    v.look (DuplicatesView::By::song);
+    v.look (DuplicatesView::By::sound);
+    CHECK (! v.looking());
+    CHECK_EQ (x.names (v), juce::String ("again.wav best.flac"));
+}
+
+TEST ("duplicates (0044): a print is the same only for the same sound, and a file cut short has none")
+{
+    auto wave = [] (int c, int i) { return test::sine (c, i, 48000.0); };
+    juce::String error;
+    auto print = [&] (const juce::File& f) { std::string p; soundPrint (at (f), p, error); return p; };
+    const auto flac = print (test::write ("reliable/print/a.flac", test::fmt ("flac"), 48000, 30000, wave));
+    CHECK (! flac.empty());
+    CHECK_EQ (print (test::write ("reliable/print/a.wav", test::fmt ("wav"), 48000, 30000, wave)), flac);
+    CHECK (print (test::write ("reliable/print/b.wav", test::fmt ("wav"), 48000, 30001, wave)) != flac);
+    CHECK (print (test::write ("reliable/print/c.wav", test::fmt ("wav"), 48000, 30000, [&] (int c, int i) { return wave (c, i) + (i == 29999 && c == 1 ? 0.001f : 0.0f); })) != flac);
+    CHECK (print (place ("print/none.wav")).empty());
+}
+
+TEST ("duplicates (0044): the copies ticked go to the Trash; playlists and plays go over to the one that's kept")
+{
+    Copies x ("dup-trash");
+    MainComponent main (x.c);
+    const auto best = x.file ("best.flac"), small = x.file ("small.mp3"), other = x.file ("other.flac");
+    x.c.addLocations (0, { other, small, best });
+    x.c.plays.add (x.c.track (small), 1000);
+    x.c.plays.add (x.c.track (best), 2000);
+    DuplicatesView v (main.ctx);
+    v.tickAllButBest();
+    CHECK (v.ticked() == std::set<std::string> { small });
+    v.trashTicked();                     // asked about first
+    CHECK (juce::File (juce::String (small)).existsAsFile());
+    auto* asked = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+    CHECK (asked != nullptr);
+    if (! asked) return;
+    asked->exitModalState (1);
+    CHECK (test::waitFor ([&] { return ! juce::File (juce::String (small)).exists(); }));
+    CHECK (x.bin.getChildFile ("small.mp3").existsAsFile());
+    CHECK (juce::File (juce::String (best)).existsAsFile());
+    CHECK (x.c.playlists.lists[0].items == (std::vector<std::string> { other, best, best }));
+    CHECK_EQ (x.c.track (best).plays, 2);
+    CHECK_EQ (x.c.library.size(), (size_t) 3);
+    CHECK (x.c.library.find (small) == nullptr);
+    CHECK (v.groups.empty() && v.ticked().empty());
+    CHECK (x.c.messageText.startsWith ("1 file moved to ") && ! x.c.messageImportant);
+}
+
+TEST ("duplicates (0044): nothing goes that's been changed since, or whose kept copy is gone, or is the same file")
+{
+    Copies x ("dup-safe");
+    const auto best = x.file ("best.flac"), small = x.file ("small.mp3");
+    const auto t = x.c.track (small);
+    auto attempt = [&] (const std::string& l, const std::string& kept, std::int64_t size) { return x.c.trashCopies ({ { l, kept, size, t.modified } }); };
+    CHECK_EQ (attempt (small, best, t.fileSize + 1), 0);
+    CHECK (x.c.messageText.contains ("it's been changed since") && x.c.messageImportant);
+    CHECK_EQ (attempt (small, x.file ("gone.flac"), t.fileSize), 0);
+    CHECK (x.c.messageText.contains ("the copy to be kept isn't there"));
+    CHECK_EQ (attempt (small, small, t.fileSize), 0);
+    CHECK (x.c.messageText.contains ("it's the same file"));
+   #if ! JUCE_WINDOWS
+    const auto link = x.music.getSiblingFile ("dup-safe-link");
+    CHECK (x.music.createSymbolicLink (link, true));
+    CHECK_EQ (attempt (small, at (link.getChildFile ("small.mp3")), t.fileSize), 0);
+    CHECK (x.c.messageText.contains ("it's the same file"));
+   #endif
+    x.c.moveToTrash = [] (const juce::File&) { return false; };
+    CHECK_EQ (attempt (small, best, t.fileSize), 0);
+    CHECK (x.c.messageText.contains ("can't be moved"));
+    CHECK (juce::File (juce::String (small)).existsAsFile());
+    CHECK_EQ (x.c.library.size(), (size_t) 4);
+    CHECK_EQ (x.bin.getNumberOfChildFiles (juce::File::findFiles), 0);
+}

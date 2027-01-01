@@ -4,7 +4,7 @@
 
 Kalibre Player plays, organises, tags and converts your music, on an Apple
 silicon Mac, Windows or Linux. This guide covers every part of it, as of
-version 0.10.0. Its icon is Kalibre's K on a blue tile, with level bars down
+version 0.11.0. Its icon is Kalibre's K on a blue tile, with level bars down
 its side.
 
 The keys are written as a Mac has them. **On Windows and Linux, Command is
@@ -226,6 +226,30 @@ or **Add Last Played**.)
 - What you choose fills the **Library Selection** playlist. **Double-click**
   (or Return) plays it. **Right-click** a value: Play, Add to the Playlist
   Shown, Send to a New Playlist, Play Next.
+
+### Songs you have more than once
+
+**File > Find Duplicates…** lists the songs the library has more than one copy of,
+with the best copy of each first. Choose how they're found at the top:
+
+- **Same Song**: one title and artist, and lengths within two seconds. Capitals,
+  accents and punctuation don't matter. It can find one song on two albums, so look
+  before you tick.
+- **Same Sound**: what's heard is the same to the last sample, whatever the files
+  are called or tagged. It finds a FLAC and a WAV of one recording. An MP3 never
+  matches the FLAC it was made from. It has to listen to the songs first, which
+  takes a while in a large library.
+
+Nothing is ticked at first. Tick the copies you don't want, or press **Tick All but
+the Best**, then **Move to Trash…**. Double-click a copy to hear it; right-click it
+for more.
+
+- Playlists and the queue use the copy you keep, and play counts are added to it.
+- The files are in the Trash until you empty it. Put one back from there and the
+  library finds it again, but playlists stay with the copy you kept.
+- A file that's changed since it was found stays where it is, and so does one whose
+  other copy is gone. Files inside archives can't be moved, nor those on a drive that
+  has no Trash (some network drives and USB sticks).
 
 ## 6. Tags
 

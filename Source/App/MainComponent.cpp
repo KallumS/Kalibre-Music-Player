@@ -250,6 +250,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addSeparator();
             m.addCommandItem (cm, cmd::libraryFolders);
             m.addCommandItem (cm, cmd::rescanLibrary);
+            m.addCommandItem (cm, cmd::findDuplicates);
             m.addSeparator();
             m.addCommandItem (cm, cmd::playCd);
             m.addCommandItem (cm, cmd::ripCd);
@@ -443,6 +444,7 @@ bool MainComponent::perform (const InvocationInfo& info)
             return true;
         case cmd::libraryFolders: dialogs::preferences (ctx, 0); return true;
         case cmd::rescanLibrary: c.rescan(); return true;
+        case cmd::findDuplicates: dialogs::findDuplicates (ctx); return true;
         case cmd::importAddon:
             chooser = std::make_unique<FileChooser> ("Import an Add-on", File(), "*.lua;*.zip");
             chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectDirectories,

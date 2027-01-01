@@ -47,6 +47,21 @@ void Plays::move (const std::string& from, const std::string& to)
     for (auto& h : heard) if (h.location == from) h.location = to;
 }
 
+void Plays::merge (const std::string& from, const std::string& to)
+{
+    if (from == to) return;
+    if (auto it = counts.find (from); it != counts.end())
+    {
+        const auto c = it->second;
+        counts.erase (it);
+        auto& k = counts[to];
+        k.first = k.count == 0 ? c.first : c.count == 0 ? k.first : std::min (k.first, c.first);
+        k.last = std::max (k.last, c.last);
+        k.count += c.count;
+    }
+    for (auto& h : heard) if (h.location == from) h.location = to;
+}
+
 void Plays::reset (const std::string& l) { counts.erase (l); }
 
 void Plays::removeFromHistory (const std::vector<Heard>& those)

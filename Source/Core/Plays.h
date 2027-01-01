@@ -51,6 +51,8 @@ public:
 
     // A file renamed or moved. What was at `to` before is another song's, and goes.
     void move (const std::string& from, const std::string& to);
+    // A copy of `to` that's gone: its plays are added to it (0044).
+    void merge (const std::string& from, const std::string& to);
     void reset (const std::string& location);     // as if never played; the history stays
     void removeFromHistory (const std::vector<Heard>&);
     void clearHistory() { heard.clear(); }        // the counts stay

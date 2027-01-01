@@ -158,6 +158,17 @@ int main (int argc, char** argv)
     snapWindow ("Rename Files", [&] { dialogs::fileOperation (main.ctx, some, dialogs::FileOp::move); });
     snapWindow ("Preferences", [&] { dialogs::preferences (main.ctx, 1); });
     snapWindow ("Preferences Library", [&] { dialogs::preferences (main.ctx, 0); });
+    // The drive back, and two of the songs again, from an old player, smaller.
+    unplugged.moveFileTo (music);
+    for (const int again : { 1, 3 })
+    {
+        auto f = test::write (juce::String ("Music/Old Player/") + songs[again].title + ".mp3", test::fmt ("mp3"), 44100, 44100 * 3, [] (int ch, int i) { return test::sine (ch, i); });
+        juce::String e;
+        tagio::write (f.getFullPathName().toStdString(), { { "artist", { songs[again].artist } }, { "title", { songs[again].title } } }, e);
+    }
+    c.rescan();
+    test::waitFor ([&] { return c.library.size() == std::size (songs) + 2 && ! c.scanning(); });
+    snapWindow ("Find Duplicates", [&] { dialogs::findDuplicates (main.ctx); });
     snapWindow ("Theme Manager", [&] { dialogs::themeManager (main.ctx); });
     theme::usePalette (14);   // Slate Mint
     snapWindow ("Theme Creator", [&]
