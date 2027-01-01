@@ -32,7 +32,7 @@
 namespace kp
 {
 
-class Controller : public addons::Api, private juce::Timer
+class Controller : public addons::Api, private juce::Timer, private juce::ChangeListener
 {
 public:
     // `settingsFolder` empty: the usual place. `withAudio`: open the audio device (not in tests).
@@ -121,6 +121,13 @@ public:
     rg::Settings replayGain;
     void setReplayGain (const rg::Settings&);
     void setCrossfade (double seconds);
+    // The output's rate changed to each song's own (0042). It's the whole computer's, so it's put back after.
+    void setMatchingRates (bool);
+    bool matchingRates() const { return matching; }
+    juce::String soundPath() const;           // what the song playing is, what the output's at, and what changes it between
+    juce::StringArray soundChanges() const;   // empty: it goes out exactly as it is in the file
+    std::function<std::vector<int>()> outputRates;   // the output's; the tests have their own
+    std::function<bool (int)> changeOutput;
 
     //==========================================================================
     // Playlists.
@@ -253,6 +260,15 @@ private:
     void lookForAway();
     void tellBrokenPlugins();
 
+    bool matching = false;
+    int rateBefore = 0, rateGiven = 0;        // the output's before it was first changed (0: it hasn't been), and as it was last
+    std::set<int> refused;                    // it says it has them, but it wouldn't change to them
+    juce::String outputName;
+    void offerRates();
+    void matchRate (const Player::Event&);
+    void putRateBack();
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+
     void timerCallback() override;
     void handle (const Player::Event&);
     // What follows a place in a playlist: the first in the queue but `passing` (the one that's asking), or as the order says.
@@ -271,7 +287,7 @@ private:
     double failedAt = -1000;
     juce::String firstFailure;
     std::int64_t sinceStop = 0;       // tokens before this were made ready before the last stop
-    double gainFor (const Track&);
+    double gainFor (const Track&) const;
     void measureLater (const Track&, std::int64_t token);
     std::vector<std::string> albumKeys (const Playlist&);
     void notifyPlaylists();

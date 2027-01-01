@@ -19,10 +19,11 @@ KalibrePlayer-macOS); Windows' `.zip` and Linux's `.tar.gz` come from the same r
 
 ## Where it was left
 
-0.8.0 on the branch `claude/undo` (31 December): undo for tags and file names
-(0041). The queue panel (0039) and play counts with the history (0040) are merged
-(pull request 11). These are the first three of a
-review's new features; the rest, in its order, are in the last session's record.
+0.9.0 on the branch `claude/exact-output` (1 January 2027): the output changed to
+each song's rate (0042). It follows `claude/undo`, which is pull request 12: undo
+for tags and file names (0041). The queue panel (0039) and play counts with the
+history (0040) are merged. These are the first four of a review's new features;
+the rest, in its order, are in the last session's record.
 The guide's pictures are from 0.3.3, at 2x (Preferences and Add-ons from 0.4.0). What needs trying by hand, and what isn't done,
 is in `docs/FEATURES.md` and the last session's record; the first
 conversation, whole, is in `docs/sessions/2026-11-25-chat-history.md`. At the

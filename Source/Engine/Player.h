@@ -13,6 +13,11 @@
     end was reached. ReplayGain is applied per track as it's decoded; a
     gain learned late (scanned on the fly) is faded to.
 
+    Given the output's rates (setRates), each song is played at its own
+    (0042): one whose rate isn't the output's is held until the song before
+    has been heard to its end, the window is asked to change the output
+    (Event::wantsRate), and it begins when the window has answered.
+
     After decoding, on the audio thread: the equaliser, plug-ins and the
     volume (Dsp.h), then the meters' taps.
 */
@@ -59,6 +64,11 @@ public:
     // A gain learned after the item was queued.
     void setGain (std::int64_t token, double gain);
 
+    // The rates the output can be changed to; none: everything's converted to the one it has (0042).
+    void setRates (std::vector<int>);
+    // The answer to Event::wantsRate, whether the output could be changed or not.
+    void rateSettled (std::int64_t token);
+
     // What's heard now.
     std::int64_t currentToken() const;
     double position() const;
@@ -70,9 +80,10 @@ public:
     {
         // failed: it can't be opened. cutShort: its reading stopped partway (its drive gone); what
         // follows it plays, as at an end (0038).
-        enum class Kind { started, wantsNext, ended, failed, cutShort, cantSeek } kind;
+        enum class Kind { started, wantsNext, ended, failed, cutShort, cantSeek, wantsRate } kind;
         std::int64_t token = 0;
         std::string location, error;
+        int rate = 0;             // wantsRate
     };
     // The events since last asked (the window's thread, a few times a second).
     std::vector<Event> poll();
@@ -110,9 +121,10 @@ private:
     // Commands to the decoding thread.
     struct Command
     {
-        enum class Kind { play, next, clearNext, endAfter, stop, seek, gain, rate } kind;
+        enum class Kind { play, next, clearNext, endAfter, stop, seek, gain, rate, rates, settled } kind;
         Item item;
         double seconds = 0;
+        std::vector<int> rates {};
     };
     std::mutex commandLock;
     std::deque<Command> commands;
@@ -132,9 +144,13 @@ private:
     bool nextAsked = false, streamEnded = false;
     double crossfadeAt = -1;           // frames into the crossfade, -1 when none
     double decodeRate = 48000;
+    std::vector<int> rates;            // what the output can be changed to, if it's to be
+    bool holding = false, rateAsked = false;   // `now` waits for the output to change; the window's been asked
+    double rateHeldAt = 0;             // the output's as it was asked
+    int silence = 0;                   // frames still to be written before the song: an output changing its rate can miss its start
 
     // The sound between the threads: interleaved stereo.
-    static constexpr int fifoFrames = 48000 * 2;   // two seconds at most; filled to about one
+    static constexpr int fifoFrames = 48000 * 8;   // filled to three quarters of a second, at any rate to 384 kHz
     juce::AbstractFifo fifo { fifoFrames };
     std::vector<float> fifoData;
     std::atomic<std::int64_t> writtenFrames { 0 }, readFrames { 0 };
@@ -145,10 +161,11 @@ private:
     std::atomic<bool> paused { false }, active { false }, callbackRunning { false };
     std::atomic<double> deviceRate { 48000 };
     std::atomic<double> sent { 0 };                 // (only the audio thread writes it)
-    std::atomic<int> deviceBlock { 512 };
+    std::atomic<int> deviceBlock { 512 }, deviceLatency { 0 };
+    std::atomic<int> quiet { 0 };                   // frames sent out since the last of the music
 
     // Where each track starts in the stream (decoding thread and window only).
-    struct Segment { std::int64_t startFrame; std::int64_t token; double startSeconds, length; std::string location; };
+    struct Segment { std::int64_t startFrame; std::int64_t token; double startSeconds, length; std::string location; double rate; };
     mutable std::mutex segmentLock;
     std::deque<Segment> segments;
     std::int64_t lastStartedToken = 0;
@@ -174,6 +191,10 @@ private:
     void handle (const Command&);
     void goOnWith (const Item&);            // after the end was reached, but before it's heard
     void tellIfCutShort (Slot&);
+    double rateFor (const Slot&) const;     // the output's, for this song
+    void holdForRate();                     // `now` waits, if its rate isn't the output's
+    bool drained() const;                   // all that was written has been heard
+    void write (const float* interleaved, int frames);
     int decode (float* out, int frames);    // interleaved stereo
     void addSegment (const Slot&, std::int64_t at, double startSeconds);
     void process (float* l, float* r, int frames);

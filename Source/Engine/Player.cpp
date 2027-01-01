@@ -1,4 +1,5 @@
 #include "Player.h"
+#include "Rates.h"
 #include "Sources.h"
 #include "Track.h"
 
@@ -88,6 +89,15 @@ void Player::setGain (std::int64_t token, double gain)
     send ({ Command::Kind::gain, i, 0 });
 }
 
+void Player::setRates (std::vector<int> r) { send ({ Command::Kind::rates, {}, 0, std::move (r) }); }
+
+void Player::rateSettled (std::int64_t token)
+{
+    Item i;
+    i.token = token;
+    send ({ Command::Kind::settled, i, 0 });
+}
+
 std::int64_t Player::currentToken() const
 {
     std::lock_guard<std::mutex> g (segmentLock);
@@ -104,8 +114,8 @@ double Player::position() const
     const Segment* cur = nullptr;
     for (auto& s : segments) if (s.startFrame <= read) cur = &s;
     if (! cur) return 0;
-    const double pos = cur->startSeconds + (double) (read - cur->startFrame) / deviceRate.load();
-    return cur->length > 0 ? std::min (pos, cur->length) : pos;
+    const double pos = cur->startSeconds + (double) (read - cur->startFrame) / cur->rate;
+    return std::max (0.0, cur->length > 0 ? std::min (pos, cur->length) : pos);
 }
 
 double Player::length() const
@@ -190,11 +200,41 @@ bool Player::openSlot (const Item& item, std::unique_ptr<Slot>& slot)
 void Player::addSegment (const Slot& s, std::int64_t at, double startSeconds)
 {
     std::lock_guard<std::mutex> g (segmentLock);
-    segments.push_back ({ at, s.item.token, startSeconds, s.length, s.item.location });
+    segments.push_back ({ at, s.item.token, startSeconds, s.length, s.item.location, decodeRate });
+}
+
+double Player::rateFor (const Slot& s) const
+{
+    const int best = bestRate (s.decoder->info().sampleRate, rates);
+    return best > 0 ? best : decodeRate;
+}
+
+void Player::holdForRate()
+{
+    holding = now && std::abs (rateFor (*now) - decodeRate) > 0.5;
+    rateAsked = false;
+}
+
+bool Player::drained() const
+{
+    if (fifo.getNumReady() > 0) return false;
+    // What's been sent out takes a moment to be heard.
+    return ! callbackRunning.load() || quiet.load() >= deviceBlock.load() * 2 + deviceLatency.load();
+}
+
+void Player::write (const float* from, int frames)
+{
+    int s1, n1, s2, n2;
+    fifo.prepareToWrite (frames, s1, n1, s2, n2);
+    std::copy_n (from, (size_t) n1 * 2, fifoData.data() + (size_t) s1 * 2);
+    if (n2 > 0) std::copy_n (from + (size_t) n1 * 2, (size_t) n2 * 2, fifoData.data() + (size_t) s2 * 2);
+    fifo.finishedWrite (n1 + n2);
+    writtenFrames += n1 + n2;
 }
 
 void Player::flush()
 {
+    silence = 0;
     // Emptying the buffer isn't hearing it: until it's done, what's heard is what was heard as it began. The
     // next song's start, or the end, may be in there, and the window would take it as come (0039).
     {
@@ -232,6 +272,7 @@ void Player::handle (const Command& c)
             nextItem.reset();
             nextAsked = false;
             crossfadeAt = -1;
+            holding = false;
             streamEnded = false;
             endedSent = false;
             {
@@ -241,6 +282,7 @@ void Player::handle (const Command& c)
             if (! openSlot (c.item, now)) { active = false; streamEnded = true; return; }
             active = true;
             addSegment (*now, writtenFrames.load(), 0);
+            holdForRate();
             nextAsked = true;
             post ({ Event::Kind::wantsNext, now->item.token, now->item.location, {} });
             return;
@@ -286,6 +328,7 @@ void Player::handle (const Command& c)
             now.reset();
             after.reset();
             nextItem.reset();
+            holding = false;
             streamEnded = true;
             active = false;
             endedSent = true;
@@ -348,6 +391,25 @@ void Player::handle (const Command& c)
             }
             return;
         }
+        case Command::Kind::rates:
+            if (c.rates == rates) return;
+            rates = c.rates;
+            if (holding) { if (! rateAsked) holdForRate(); return; }
+            if (! now || std::abs (rateFor (*now) - decodeRate) < 0.5) return;
+            // The one heard changes now, from where it is.
+            handle ({ Command::Kind::seek, Item { {}, currentToken(), 1.0 }, position() });
+            holdForRate();
+            return;
+        case Command::Kind::settled:
+            if (! holding || ! now || now->item.token != c.item.token) return;
+            holding = false;
+            if (std::abs (decodeRate - rateHeldAt) > 0.5)
+            {
+                silence = (int) (decodeRate * 0.25);
+                std::lock_guard<std::mutex> g (segmentLock);
+                if (! segments.empty()) segments.back().startSeconds -= silence / decodeRate;
+            }
+            return;
     }
 }
 
@@ -367,6 +429,7 @@ void Player::goOnWith (const Item& item)
     }
     streamEnded = false;
     addSegment (*now, writtenFrames.load(), 0);
+    holdForRate();
     nextAsked = true;
     post ({ Event::Kind::wantsNext, now->item.token, now->item.location, {} });
 }
@@ -397,7 +460,8 @@ int Player::decode (float* out, int frames)
             if (room <= 0) return filled;
             want = std::min (want, std::max (1, (int) std::ceil (room * rate)));
         }
-        if (cross > 0 && crossfadeAt < 0 && after && now->length > 0)
+        // (Two songs at two rates can't be heard at once: the second waits for the first's end.)
+        if (cross > 0 && crossfadeAt < 0 && after && now->length > 0 && std::abs (rateFor (*after) - decodeRate) < 0.5)
         {
             const double remaining = now->length - now->decoder->position();
             if (remaining <= cross && remaining > 0.05)
@@ -405,6 +469,8 @@ int Player::decode (float* out, int frames)
                 crossfadeAt = 0;
                 addSegment (*after, writtenFrames.load() + filled, 0);
             }
+            // Read just as far as where it begins, or the song would end before it had faded away.
+            else if (remaining > cross) want = std::min (want, std::max (1, (int) std::ceil ((remaining - cross) * rate)));
         }
 
         int got = now->decoder->read (dst, want);
@@ -473,6 +539,8 @@ int Player::decode (float* out, int frames)
             addSegment (*now, writtenFrames.load() + filled, 0);
             nextAsked = true;
             post ({ Event::Kind::wantsNext, now->item.token, now->item.location, {} });
+            holdForRate();
+            if (holding) return filled;
             continue;
         }
         if (nextAsked) return filled;   // the window hasn't answered yet: wait for it
@@ -510,20 +578,32 @@ void Player::run()
         }
 
         if (! now || streamEnded) { wait (20); continue; }
+        if (holding)
+        {
+            if (! rateAsked && drained())
+            {
+                rateAsked = true;
+                rateHeldAt = decodeRate;
+                post ({ Event::Kind::wantsRate, now->item.token, now->item.location, {}, (int) rateFor (*now) });
+            }
+            wait (5);
+            continue;
+        }
         const int target = std::min (fifoFrames - 4096, (int) (decodeRate * 0.75));
         const int ready = fifo.getNumReady();
         if (ready >= target) { wait (10); continue; }
         const int want = std::min (4096, target - ready);
+        if (silence > 0)
+        {
+            const int n = std::min (silence, want);
+            std::fill_n (block.data(), (size_t) n * 2, 0.0f);
+            write (block.data(), n);
+            silence -= n;
+            continue;
+        }
         const int got = decode (block.data(), want);
         if (got > 0)
-        {
-            int s1, n1, s2, n2;
-            fifo.prepareToWrite (got, s1, n1, s2, n2);
-            std::copy_n (block.data(), (size_t) n1 * 2, fifoData.data() + (size_t) s1 * 2);
-            if (n2 > 0) std::copy_n (block.data() + (size_t) n1 * 2, (size_t) n2 * 2, fifoData.data() + (size_t) s2 * 2);
-            fifo.finishedWrite (n1 + n2);
-            writtenFrames += n1 + n2;
-        }
+            write (block.data(), got);
         else if (now) wait (5);   // waiting for the window to say what's next
     }
 }
@@ -535,6 +615,7 @@ void Player::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
     const double rate = device->getCurrentSampleRate();
     const int block = device->getCurrentBufferSizeSamples();
+    deviceLatency = std::clamp (device->getOutputLatencyInSamples(), 0, (int) rate);
     prepareForTest (rate, block);
     // Plug-ins learn the new rate and size.
     if (auto* c = current.load())
@@ -607,7 +688,8 @@ void Player::process (float* l, float* r, int n)
     const float target = muted.load() ? 0.0f : std::pow (10.0f, volumeDb.load() / 20.0f);
     for (int i = 0; i < n; ++i)
     {
-        volumeNow += (target - volumeNow) * 0.002f;
+        // (The last of the way at once: eased, it would stop just short, and the sound would never be exact again.)
+        volumeNow = std::abs (target - volumeNow) < 5.0e-5f ? target : volumeNow + (target - volumeNow) * 0.002f;
         l[i] *= volumeNow;
         r[i] *= volumeNow;
     }
@@ -647,12 +729,15 @@ void Player::renderForTest (float* outL, float* outR, int frames)
         std::fill_n (r, n, 0.0f);
         const bool wantPaused = paused.load();
         const bool hearing = active.load() && ! (wantPaused && fade <= 0.0f);
+        if (! hearing) quiet = std::min (1 << 24, quiet.load() + n);
         if (hearing)
         {
             int s1, n1, s2, n2;
             fifo.prepareToRead (n, s1, n1, s2, n2);
             for (int i = 0; i < n1; ++i) { l[i] = fifoData[(size_t) (s1 + i) * 2]; r[i] = fifoData[(size_t) (s1 + i) * 2 + 1]; }
             for (int i = 0; i < n2; ++i) { l[n1 + i] = fifoData[(size_t) (s2 + i) * 2]; r[n1 + i] = fifoData[(size_t) (s2 + i) * 2 + 1]; }
+            // (Before the buffer's seen to be empty.)
+            quiet = n1 + n2 > 0 ? n - n1 - n2 : std::min (1 << 24, quiet.load() + n);
             fifo.finishedRead (n1 + n2);
             readFrames += n1 + n2;
             sent = sent.load() + (n1 + n2) / deviceRate.load();
