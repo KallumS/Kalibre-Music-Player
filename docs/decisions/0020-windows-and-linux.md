@@ -16,6 +16,6 @@ three.
   linked in. MusicBrainz is reached through libcurl, loaded when first used
   so the player starts without it. Folders are watched with inotify, a watch
   per folder inside. It's a .tar.gz with an installer that needs no
-  administrator. Media keys (MPRIS, over D-Bus) aren't done yet.
+  administrator. Media keys came later (0045).
 - **FFmpeg 9.0.2** on all three, the version vcpkg's release has.
 - Words on screen name keys and places as each system does (platform.h).

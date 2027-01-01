@@ -87,7 +87,7 @@ file / archive entry ──► Sources::open ──► Decoder (FFmpeg + swresam
 | FFmpeg 9.0.2 | `tools/build-ffmpeg.sh` | vcpkg, pinned in the workflow | `tools/build-ffmpeg.sh` |
 | Folder watching | FSEvents, real paths (`FolderWatcherMac.mm`) | ReadDirectoryChangesW (`FolderWatcherWin.cpp`) | inotify, a watch per folder (`FolderWatcherLinux.cpp`) |
 | Audio CDs | the AIFF files macOS shows (`CdDrive.cpp`) | the drive's TOC and raw sectors (`CdRom.cpp`) | the same, by ioctl |
-| Media keys | MPRemoteCommandCenter (`MediaKeysMac.mm`) | hot keys (`MediaKeysWin.cpp`) | not yet |
+| Media keys | MPRemoteCommandCenter (`MediaKeysMac.mm`) | hot keys (`MediaKeysWin.cpp`) | MPRIS on the desktop's D-Bus (`DesktopBus.cpp`; messages in `Core/DBus`, answers in `Core/Mpris`) |
 | Package | .dmg | .zip | .tar.gz with install.sh |
 
 A CD track on Windows and Linux is "cdda:" + the drive + "|" + its number,

@@ -18,6 +18,7 @@ one first.
 | [1 January 2027](2027-01-01-exact-output.md) | The output at each song's own rate (0.9.0) |
 | [1 January 2027](2027-01-01-exclusive-output.md) | The output kept to the player, on a Mac (0.10.0) |
 | [1 January 2027](2027-01-01-duplicates.md) | Finding duplicates (0.11.0) |
+| [1 January 2027](2027-01-01-linux-media-keys.md) | Media keys on Linux (0.12.0) |
 
 **The first conversation, whole**: [2026-11-25-chat-history.md](2026-11-25-chat-history.md):
 every message from 25 to 29 November and what was done, ending with the

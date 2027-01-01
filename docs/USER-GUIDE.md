@@ -4,7 +4,7 @@
 
 Kalibre Player plays, organises, tags and converts your music, on an Apple
 silicon Mac, Windows or Linux. This guide covers every part of it, as of
-version 0.11.0. Its icon is Kalibre's K on a blue tile, with level bars down
+version 0.12.0. Its icon is Kalibre's K on a blue tile, with level bars down
 its side.
 
 The keys are written as a Mac has them. **On Windows and Linux, Command is
@@ -102,8 +102,10 @@ front.jpg beside it.
   click or drag anywhere on the seek bar.
 - **Command-Up / Command-Down**: louder and quieter. **Command-Option-Down**:
   mute.
-- **The media keys** on your keyboard (Mac and Windows), AirPods and the Mac's
-  Control Centre also play, pause and skip.
+- **The media keys** on your keyboard, AirPods and the Mac's Control Centre also
+  play, pause and skip. On Linux the desktop passes the keys on, and its own controls
+  show what's playing: GNOME, KDE and most others do. On a desktop that doesn't, a
+  small program called `playerctl` can be set to the keys.
 - **Q** (Edit > Play Next) queues the chosen tracks to play straight after
   this one, in turn. The playlist's first column numbers them until they're
   heard. They stay queued if the playlist changes.

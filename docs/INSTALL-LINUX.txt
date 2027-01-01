@@ -18,7 +18,8 @@ CDs you need to be in the "cdrom" group on some systems
 
 The keys are Ctrl where the Mac's are Command. The output device,
 ReplayGain and crossfade are in File > Preferences; so are VST3 effects.
-The keyboard's media keys aren't caught yet on Linux.
+The keyboard's media keys work through the desktop (GNOME, KDE and most
+others). On one that doesn't pass them on, set its keys to run playerctl.
 
 Your library, playlists and settings are kept in ~/.config/Kalibre Player.
 ./uninstall.sh takes the player out (and leaves those).
