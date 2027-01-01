@@ -65,6 +65,12 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
         if (auto* d = devices.getCurrentAudioDevice()) for (double r : d->getAvailableSampleRates()) out.push_back (juce::roundToInt (r));
         return out;
     };
+    holdOutput = [this] (bool take)
+    {
+        if (! take) { hold.release(); return juce::String(); }
+        auto* d = devices.getCurrentAudioDevice();
+        return d ? hold.take (devices.getAudioDeviceSetup().outputDeviceName) : juce::String ("there isn't one");
+    };
     changeOutput = [this] (int rate)
     {
         if (! devices.getCurrentAudioDevice()) return false;
@@ -115,6 +121,7 @@ Controller::~Controller()
     devices.removeChangeListener (this);
     devices.removeAudioCallback (&player);
     putRateBack();
+    letGo();
     devices.closeAudioDevice();
     addons.reset();
 }
@@ -160,6 +167,7 @@ void Controller::loadState()
     replayGain.scanMissing = settings.getBool ("rgScanMissing", true);
     player.crossfadeSeconds = (float) settings.getDouble ("crossfade", 0.0);
     matching = settings.getBool ("matchRates", false);
+    alone = OutputHold::available() && settings.getBool ("exclusiveOutput", false);
     player.eq.enabled = settings.getBool ("eqOn", false);
     player.eq.preampDb = (float) settings.getDouble ("eqPreamp", 0.0);
     for (int b = 0; b < Equalizer::bands; ++b) player.eq.gainDb[(size_t) b] = (float) settings.getDouble ("eq" + juce::String (b), 0.0);
@@ -628,6 +636,40 @@ void Controller::matchRate (const Player::Event& e)
     listeners.call ([] (Listener& l) { l.playbackChanged(); });
 }
 
+void Controller::setExclusive (bool on)
+{
+    if (on == alone) return;
+    alone = on;
+    settings.set ("exclusiveOutput", on);
+    dirty = true;
+    holdFailed = false;
+    holdError = {};
+    keepHold();
+}
+
+void Controller::keepHold()
+{
+    const bool want = alone && playing() && ! paused();
+    if (! want)
+    {
+        letGo();
+        holdFailed = false;
+        return;
+    }
+    if (holdingIt || holdFailed) return;
+    holdError = holdOutput (true);
+    holdingIt = holdError.isEmpty();
+    holdFailed = ! holdingIt;
+    if (holdFailed) say ("The output isn't kept to the player: " + holdError + ". The music plays all the same.", true);
+}
+
+void Controller::letGo()
+{
+    if (! holdingIt) return;
+    holdingIt = false;
+    holdOutput (false);
+}
+
 void Controller::putRateBack()
 {
     if (rateBefore != 0) changeOutput (rateBefore);
@@ -642,6 +684,8 @@ void Controller::changeListenerCallback (juce::ChangeBroadcaster*)
     {
         outputName = name;
         refused.clear();
+        letGo();   // the one it was; the new one's taken at the next tick
+        holdFailed = false;
         rateBefore = rateGiven = 0;
     }
     // Changed by the user, here or elsewhere: that's the one it's left at.
@@ -677,7 +721,8 @@ juce::String Controller::soundPath() const
     if (nowTrack->sampleRate > 0) song.add (kHz (nowTrack->sampleRate));
     const auto by = soundChanges();
     return "Playing: " + song.joinIntoString (", ") + ". Output: " + kHz (juce::roundToInt (player.sampleRate())) + ". "
-         + (by.isEmpty() ? juce::String ("The sound isn't changed on the way out.") : "Changed by " + by.joinIntoString (", ") + ".");
+         + (by.isEmpty() ? juce::String ("The sound isn't changed on the way out.") : "Changed by " + by.joinIntoString (", ") + ".")
+         + (holdingIt ? " Kept to this player." : "");
 }
 
 //==============================================================================
@@ -789,6 +834,7 @@ void Controller::cantPlay (const Player::Event& e)
 
 void Controller::timerCallback()
 {
+    keepHold();   // (before the output's rate is changed for a song: nobody else can change it then)
     for (auto& e : player.poll()) handle (e);
     countHeard();
     // Kept at once, as the files are changed already; an add-on's many are kept together.

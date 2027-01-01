@@ -155,6 +155,10 @@ public:
         match.setToggleState (ctx.c.matchingRates(), dontSendNotification);
         match.onClick = [this] { ctx.c.setMatchingRates (match.getToggleState()); timerCallback(); };
         addAndMakeVisible (match);
+        alone.setToggleState (ctx.c.exclusive(), dontSendNotification);
+        alone.onClick = [this] { ctx.c.setExclusive (alone.getToggleState()); timerCallback(); };
+        addChildComponent (alone);
+        alone.setVisible (OutputHold::available());
         timerCallback();
         startTimerHz (4);
     }
@@ -163,7 +167,7 @@ public:
         g.fillAll (theme::ground);
         auto r = getLocalBounds().reduced (12);
         heading (g, r.removeFromTop (theme::px (22)), "Output");
-        r.removeFromTop (theme::px (210 + 26));
+        r.removeFromTop (theme::px (210 + 26) + aloneHeight());
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawFittedText (path, r.removeFromTop (theme::px (40)).reduced (0, 2), Justification::topLeft, 2);
@@ -184,6 +188,7 @@ public:
         r.removeFromTop (theme::px (22));
         device.setBounds (r.removeFromTop (theme::px (210)));
         match.setBounds (r.removeFromTop (theme::px (26)));
+        alone.setBounds (r.removeFromTop (aloneHeight()));
         r.removeFromTop (theme::px (40));
         r.removeFromTop (theme::px (22));
         auto row = [&] { return r.removeFromTop (theme::px (30)).withTrimmedLeft (theme::px (170)).reduced (0, 3); };
@@ -203,6 +208,8 @@ private:
     ComboBox mode;
     Slider withTags, withoutTags, crossfade;
     ToggleButton match { "Change the output to each song's sample rate" };
+    ToggleButton alone { "Keep other programs off the output while music plays" };
+    static int aloneHeight() { return OutputHold::available() ? theme::px (26) : 0; }
     String path;
     void timerCallback() override
     {
