@@ -1080,3 +1080,121 @@ TEST ("undo (0041): the Edit menu says what; an add-on's many are one; one from 
     asked->exitModalState (1);
     CHECK (test::waitFor ([&] { return Files::on (x.f[0]).count ("mood") == 0; }));
 }
+
+//==============================================================================
+TEST ("exact output (0042): the output takes each song's rate, and it's put back at the end; one it refuses is converted, and that's said once")
+{
+    std::vector<int> changes;
+    std::vector<std::string> f;
+    for (int rate : { 44100, 96000, 88200, 88200 })
+        f.push_back (at (test::write ("reliable/exact/" + juce::String ((int) f.size() + 1) + ".wav", test::fmt ("wav", 24), rate, rate / 2, [rate] (int c, int i) { return test::sine (c, i, (double) rate); })));
+    const auto dir = place ("exact-output");
+    auto outputOf = [&] (Controller& c)
+    {
+        c.replayGain.mode = rg::Mode::off;
+        c.outputRates = [] { return std::vector<int> { 44100, 48000, 88200, 96000 }; };
+        c.changeOutput = [&] (int rate) { changes.push_back (rate); if (rate == 88200) return false; c.player.prepareForTest (rate, 512); return true; };
+    };
+    {
+        Controller c (dir, false);
+        outputOf (c);
+        Listening ear (c);
+        c.addLocations (0, f);
+        // Off, as it is at first: nothing's changed.
+        CHECK (! c.matchingRates());
+        c.playItem (0, 0);
+        CHECK (ear.toTheEnd());
+        CHECK_EQ (ear.heard, juce::String ("1234"));
+        CHECK (changes.empty());
+
+        c.setMatchingRates (true);
+        ear.heard.clear();
+        int said = 0;
+        juce::String last;
+        juce::String exact, converted;
+        c.playItem (0, 0);
+        CHECK (ear.until ([&]
+        {
+            if (c.messageText != last) { last = c.messageText; if (last.contains ("88.2 kHz")) ++said; }
+            if (ear.heard.endsWith ("2") && c.player.sampleRate() == 96000) exact = c.soundPath();
+            if (ear.heard.endsWith ("4") && c.nowPlayingTrack()) converted = c.soundPath();
+            return ! c.playing();
+        }));
+        CHECK_EQ (ear.heard, juce::String ("1234"));
+        CHECK (changes == (std::vector<int> { 44100, 96000, 88200 }));   // the last isn't asked for again
+        CHECK_EQ (said, 1);
+        CHECK_EQ (exact, juce::String ("Playing: PCM, 24-bit, 96 kHz. Output: 96 kHz. The sound isn't changed on the way out."));
+        CHECK_EQ (converted, juce::String ("Playing: PCM, 24-bit, 88.2 kHz. Output: 96 kHz. Changed by conversion to 96 kHz."));
+    }
+    CHECK_EQ (changes.back(), 48000);   // as it was before
+    changes.clear();
+    Controller again (dir, false);
+    CHECK (again.matchingRates());
+}
+
+TEST ("exact output (0042): chosen, and given up, as a song plays, it goes on from where it is; what else changes the sound is said")
+{
+    ThePlayer p ("exact-toggle", 0);
+    p.c.outputRates = [] { return std::vector<int> { 44100, 48000, 96000 }; };
+    std::vector<int> changes;
+    p.c.changeOutput = [&] (int rate) { changes.push_back (rate); p.c.player.prepareForTest (rate, 512); return true; };
+    auto f = test::write ("reliable/toggle.wav", test::fmt ("wav", 24), 96000, 96000 * 4, [] (int c, int i) { return test::sine (c, i, 96000.0); });
+    p.c.addLocations (0, { at (f) });
+    p.c.playItem (0, 0);
+    CHECK (p.ear.to ("toggle", 1.0));
+    CHECK (p.c.soundChanges() == juce::StringArray { "conversion to 48 kHz" });
+    p.c.setMatchingRates (true);
+    CHECK (p.ear.until ([&] { return p.c.player.sampleRate() == 96000 && p.c.player.bufferedFrames() > 4096; }));
+    CHECK (std::abs (p.c.player.position() - 1.0) < 0.35);
+    CHECK (p.ear.to ("toggle", 2.0));
+    CHECK (p.c.soundChanges().isEmpty());
+    p.c.setVolume (-3);
+    p.c.player.eq.enabled = true;
+    CHECK (p.c.soundChanges() == juce::StringArray { "the volume" });   // a flat equaliser changes nothing
+    p.c.player.eq.gainDb[3] = 2;
+    CHECK (p.c.soundChanges() == (juce::StringArray { "the equaliser", "the volume" }));
+    p.c.setMatchingRates (false);
+    CHECK_EQ (changes.back(), 48000);
+    p.ear.settle();
+    CHECK (std::abs (p.c.player.position() - 2.0) < 0.35);
+    CHECK (p.ear.toTheEnd());
+}
+
+TEST ("plays (0040): a play is timed from the song's start, however late the window hears of it")
+{
+    ThePlayer p ("plays-late", 1, 2.0);
+    p.c.playItem (0, 0);
+    // Nearly a third of it's heard while the window is busy with something else: nothing's dispatched.
+    for (int k = 0; k < 2000 && p.c.player.bufferedFrames() <= 30000; ++k) { p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 0); juce::Thread::sleep (2); }
+    CHECK (p.c.player.bufferedFrames() > 30000);
+    const auto l = p.c.playlists.lists[0].items[0];
+    for (int k = 0; k < 60; ++k) p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 512);
+    p.ear.settle();
+    CHECK (test::waitFor ([&] { return p.c.player.bufferedFrames() > 30000; }));
+    for (int k = 0; k < 45; ++k) p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 512);   // 1.1 s of 2 now
+    p.ear.settle();
+    CHECK_EQ (p.c.track (l).plays, 1);
+}
+
+TEST ("playback (0042): a song played the moment it's added shows its tags, and has its ReplayGain, once they've been read")
+{
+    Controller c (place ("added-and-played"), false);
+    Listening ear (c);
+    c.replayGain.mode = rg::Mode::track;
+    c.replayGain.scanMissing = false;
+    std::vector<std::string> f;
+    for (int k = 0; k < 150; ++k)   // enough to still be being read as the first begins
+    {
+        auto file = test::write ("reliable/added/" + juce::String (k) + ".flac", test::fmt ("flac"), 48000, k == 0 ? 48000 * 4 : 4800, [] (int, int) { return 0.4f; });
+        f.push_back (at (file));
+    }
+    juce::String error;
+    CHECK (tagio::write (f[0], { { "title", { "First" } }, { "replaygain_track_gain", { "-6.02 dB" } } }, error));
+    c.addLocations (0, f);
+    c.playItem (0, 0);
+    CHECK (ear.until ([&] { return ear.heard.isNotEmpty() && c.track (f.back()).length > 0 && c.player.position() > 1.0; }));
+    ear.settle();
+    CHECK_EQ (c.nowPlayingTrack()->first ("title"), std::string ("First"));
+    CHECK (ear.until ([&] { return c.player.position() > 2.5; }));
+    CHECK (std::abs (ear.l[0] - 0.2f) < 0.002f);
+}

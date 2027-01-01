@@ -59,12 +59,33 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
     };
     watcher.onChange = [this] (const juce::StringArray& folders) { rescan (folders); };
 
+    outputRates = [this]
+    {
+        std::vector<int> out;
+        if (auto* d = devices.getCurrentAudioDevice()) for (double r : d->getAvailableSampleRates()) out.push_back (juce::roundToInt (r));
+        return out;
+    };
+    changeOutput = [this] (int rate)
+    {
+        if (! devices.getCurrentAudioDevice()) return false;
+        const auto was = devices.getAudioDeviceSetup();
+        auto wanted = was;
+        wanted.sampleRate = rate;
+        // (Not as a choice of the user's, so it isn't kept as one.)
+        const auto error = devices.setAudioDeviceSetup (wanted, false);
+        if (auto* d = devices.getCurrentAudioDevice(); d && error.isEmpty() && std::abs (d->getCurrentSampleRate() - rate) < 1.0) return true;
+        if (const auto e = devices.setAudioDeviceSetup (was, false); e.isNotEmpty())
+            say ("Audio device not started: " + e + " Choose another in Preferences > Playback.", true);
+        return false;
+    };
     if (withAudio)
     {
         auto saved = settings.getXml ("audio");
         const auto error = devices.initialise (0, 2, saved.get(), true);
         if (error.isNotEmpty()) say ("Audio device not started: " + error + " Choose another in Preferences > Playback.", true);
         devices.addAudioCallback (&player);
+        if (auto* d = devices.getCurrentAudioDevice()) outputName = d->getName();
+        devices.addChangeListener (this);
     }
     else player.prepareForTest (48000, 512);
     plugins.beforeNewChain = [] { pluginwindows::closeAll(); };   // 0022
@@ -77,6 +98,7 @@ Controller::Controller (const juce::File& settingsFolder, bool withAudio)
     addons = std::make_unique<addons::Host> (*this);
     if (withAudio) loadAddons();
     if (loadNote.isNotEmpty()) say (messageImportant && messageText.isNotEmpty() ? loadNote + " " + messageText : loadNote, true);
+    offerRates();
     startTimerHz (20);
 }
 
@@ -90,7 +112,9 @@ Controller::~Controller()
     saveAll();
     scanner.cancel();
     jobs.cancelAll();
+    devices.removeChangeListener (this);
     devices.removeAudioCallback (&player);
+    putRateBack();
     devices.closeAudioDevice();
     addons.reset();
 }
@@ -135,6 +159,7 @@ void Controller::loadState()
     replayGain.preventClipping = settings.getBool ("rgPreventClipping", true);
     replayGain.scanMissing = settings.getBool ("rgScanMissing", true);
     player.crossfadeSeconds = (float) settings.getDouble ("crossfade", 0.0);
+    matching = settings.getBool ("matchRates", false);
     player.eq.enabled = settings.getBool ("eqOn", false);
     player.eq.preampDb = (float) settings.getDouble ("eqPreamp", 0.0);
     for (int b = 0; b < Equalizer::bands; ++b) player.eq.gainDb[(size_t) b] = (float) settings.getDouble ("eq" + juce::String (b), 0.0);
@@ -199,7 +224,7 @@ std::optional<Track> Controller::nowPlayingTrack() const { return player.isPlayi
 //==============================================================================
 // Playback.
 
-double Controller::gainFor (const Track& t)
+double Controller::gainFor (const Track& t) const
 {
     auto v = rg::read (t);
     if (v.empty())
@@ -512,7 +537,8 @@ void Controller::handle (const Player::Event& e)
             {
                 nowToken = e.token;
                 nowSince = juce::Time::currentTimeMillis();
-                nowFrom = player.secondsHeard();
+                // From its start, however long ago that was: the window looks only now and then.
+                nowFrom = player.secondsHeard() - (player.currentToken() == e.token ? player.position() : 0.0);
                 nowLength = nowTrack->length;
                 nowCounted = false;
             }
@@ -543,11 +569,115 @@ void Controller::handle (const Player::Event& e)
         case K::cutShort:
             cantPlay (e);
             break;
+        case K::wantsRate:
+            matchRate (e);
+            break;
         case K::cantSeek:
             say ("Can't move to that place in " + str (location::fileName (e.location)) + ". It plays on from where it was.", true);
             listeners.call ([] (Listener& l) { l.playbackChanged(); });
             break;
     }
+}
+
+//==============================================================================
+// The output at each song's own rate (0042).
+
+namespace
+{
+juce::String kHz (int rate) { return juce::String (rate / 1000.0, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " kHz"; }
+}
+
+void Controller::offerRates()
+{
+    std::vector<int> rates;
+    if (matching) rates = outputRates();
+    std::erase_if (rates, [this] (int r) { return refused.count (r) > 0; });
+    player.setRates (std::move (rates));
+}
+
+void Controller::setMatchingRates (bool on)
+{
+    if (on == matching) return;
+    matching = on;
+    settings.set ("matchRates", on);
+    dirty = true;
+    refused.clear();
+    offerRates();
+    if (! on) putRateBack();
+}
+
+void Controller::matchRate (const Player::Event& e)
+{
+    const int was = juce::roundToInt (player.sampleRate());
+    if (matching && e.rate != was)
+    {
+        if (changeOutput (e.rate))
+        {
+            if (rateBefore == 0) rateBefore = was;
+            rateGiven = e.rate;
+        }
+        else
+        {
+            // Not tried again until another output's chosen.
+            refused.insert (e.rate);
+            offerRates();
+            say ("The output can't be changed to " + kHz (e.rate) + ". Songs at that rate are converted.", true);
+        }
+    }
+    player.rateSettled (e.token);
+    listeners.call ([] (Listener& l) { l.playbackChanged(); });
+}
+
+void Controller::putRateBack()
+{
+    if (rateBefore != 0) changeOutput (rateBefore);
+    rateBefore = rateGiven = 0;
+}
+
+void Controller::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    auto* d = devices.getCurrentAudioDevice();
+    const auto name = d ? d->getName() : juce::String();
+    if (name != outputName)
+    {
+        outputName = name;
+        refused.clear();
+        rateBefore = rateGiven = 0;
+    }
+    // Changed by the user, here or elsewhere: that's the one it's left at.
+    else if (d && rateGiven != 0 && juce::roundToInt (d->getCurrentSampleRate()) != rateGiven) rateBefore = rateGiven = 0;
+    offerRates();
+}
+
+juce::StringArray Controller::soundChanges() const
+{
+    juce::StringArray out;
+    if (! nowTrack) return out;
+    const auto& t = *nowTrack;
+    const int rate = juce::roundToInt (player.sampleRate());
+    if (t.sampleRate > 0 && t.sampleRate != rate) out.add ("conversion to " + kHz (rate));
+    if (t.channels > 0 && t.channels != 2) out.add ("mixing to stereo");
+    if (std::abs (gainFor (t) - 1.0) > 1.0e-9) out.add ("ReplayGain");
+    const auto& eq = player.eq;
+    if (eq.enabled.load() && (eq.preampDb.load() != 0.0f || std::any_of (eq.gainDb.begin(), eq.gainDb.end(), [] (auto& g) { return g.load() != 0.0f; })))
+        out.add ("the equaliser");
+    if (auto* c = player.chain())
+        for (size_t k = 0; k < c->plugins.size(); ++k)
+            if (k >= c->bypassed.size() || ! c->bypassed[k]) { out.add ("plug-ins"); break; }
+    if (player.muted.load() || player.volumeDb.load() != 0.0f) out.add ("the volume");
+    return out;
+}
+
+juce::String Controller::soundPath() const
+{
+    if (! nowTrack) return "Play a song to see here whether its sound is changed on the way out.";
+    juce::StringArray song;
+    if (! nowTrack->codec.empty()) song.add (str (nowTrack->codec));
+    if (nowTrack->bitsPerSample > 0) song.add (juce::String (nowTrack->bitsPerSample) + "-bit");
+    if (nowTrack->sampleRate > 0) song.add (kHz (nowTrack->sampleRate));
+    const auto by = soundChanges();
+    return "Playing: " + song.joinIntoString (", ") + ". Output: " + kHz (juce::roundToInt (player.sampleRate())) + ". "
+         + (by.isEmpty() ? juce::String ("The sound isn't changed on the way out.") : "Changed by " + by.joinIntoString (", ") + ".");
 }
 
 //==============================================================================
@@ -815,10 +945,18 @@ void Controller::addLocations (int p, const std::vector<std::string>& locs, int 
         auto results = std::make_shared<std::vector<Track>> (unread.size());
         jobs.run ("Reading tags", (int) unread.size(),
                   [unread, results] (int i, Job&) { juce::String e; tagio::read (unread[(size_t) i], (*results)[(size_t) i], e); (*results)[(size_t) i].location = unread[(size_t) i]; },
-                  [this, results] (Job&)
+                  [this, unread, results] (Job&)
                   {
                       if (quitting) return;
                       for (auto& t : *results) { plays.stamp (t); outside[t.location] = t; }
+                      // One played before its tags were read has them now, and its gain.
+                      for (auto& [token, placed] : tokens)
+                          if (std::find (unread.begin(), unread.end(), placed.location) != unread.end()) player.setGain (token, gainFor (track (placed.location)));
+                      if (nowTrack && std::find (unread.begin(), unread.end(), nowTrack->location) != unread.end())
+                      {
+                          nowTrack = track (nowTrack->location);
+                          listeners.call ([] (Listener& l) { l.playbackChanged(); });
+                      }
                       listeners.call ([] (Listener& l) { l.playlistsChanged(); });
                   });
     }
