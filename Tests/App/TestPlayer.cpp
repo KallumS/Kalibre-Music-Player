@@ -286,6 +286,29 @@ TEST ("player (0042): songs at other rates are each heard exactly as they are in
         const auto second = without (wanted[1]);
         both.insert (both.end(), second.begin(), second.end());
         if (crossfade == 0.0f) CHECK (heard[0].second == both);
-        else CHECK (heard[0].second.size() < both.size() - 20000);
+        else CHECK (std::abs ((int) both.size() - (int) heard[0].second.size() - (int) (0.3 * 44100) * 2) < 40);
+    }
+}
+
+TEST ("player (0014): a crossfade begins when it should, and the song before has faded away by its end")
+{
+    for (const int frames : { 50000, 51234, 53000, 54321, 60001 })
+    {
+        auto a = test::write ("fadeA.wav", test::fmt ("wav", 24), 48000, frames, [] (int, int) { return 0.3f; });
+        auto b = test::write ("fadeB.wav", test::fmt ("wav", 24), 48000, 48000, [] (int, int) { return 0.00001f; });
+        Player p;
+        p.crossfadeSeconds = 0.5f;
+        auto heard = playThrough (p, { { a.getFullPathName().toStdString(), 1, 1.0 }, { b.getFullPathName().toStdString(), 2, 1.0 } }, 130000);
+        CHECK ((int) heard.size() > frames);
+        if ((int) heard.size() <= frames) return;
+        int begins = 0;
+        float jump = 0;
+        for (int i = 1000; i < frames; ++i)
+        {
+            if (begins == 0 && heard[(size_t) i] < 0.2999f) begins = i;
+            jump = std::max (jump, std::abs (heard[(size_t) i + 1] - heard[(size_t) i]));
+        }
+        CHECK (std::abs (begins - (frames - 24000)) < 500);   // (it's a moment before the fade can be seen)
+        CHECK (jump < 0.001f);
     }
 }

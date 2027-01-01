@@ -469,6 +469,8 @@ int Player::decode (float* out, int frames)
                 crossfadeAt = 0;
                 addSegment (*after, writtenFrames.load() + filled, 0);
             }
+            // Read just as far as where it begins, or the song would end before it had faded away.
+            else if (remaining > cross) want = std::min (want, std::max (1, (int) std::ceil ((remaining - cross) * rate)));
         }
 
         int got = now->decoder->read (dst, want);

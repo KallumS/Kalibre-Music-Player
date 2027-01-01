@@ -18,6 +18,8 @@ the middle one (0.4.0), an update with five or more major features the first
   stopped a hair short.
 - A song played the moment it's added from outside the library shows its tags, and
   has its ReplayGain, once they've been read.
+- A crossfade begins exactly when it should. It could begin up to a tenth of a
+  second late, and the song before ended before it had quite faded away.
 
 ## 0.8.0 (31 December 2026)
 
