@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Addons.h"
+#include "Changes.h"
 #include "FolderWatcher.h"
 #include "Jobs.h"
 #include "Library.h"
@@ -19,6 +20,7 @@
 #include "Plugins.h"
 #include "ReplayGain.h"
 #include "Settings.h"
+#include "TagIO.h"
 #include "Updates.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
@@ -56,6 +58,7 @@ public:
         virtual void playbackChanged() {}        // a track started, paused, stopped
         virtual void selectionChanged() {}
         virtual void messageChanged() {}
+        virtual void changesChanged() {}         // there's something else to undo or redo
         virtual void playsChanged() {}           // a song counted as played, or the history changed
     };
     void addListener (Listener* l) { listeners.add (l); }
@@ -157,6 +160,16 @@ public:
     // Tags changed on disk (by the tag editor or a job): the library and the views learn it.
     void tracksChanged (const std::vector<std::string>& locations);
     void fileMoved (const std::string& from, const std::string& to);
+    // Every change to tags or names goes through these two, so it can be undone (0041). `title` is
+    // the command's name. `join`: with the last step of that title, if it was just now.
+    tagio::Report changeTags (const juce::String& title, const std::vector<std::pair<std::string, Tags>>& wanted, bool join = false);
+    int moveFiles (const juce::String& title, const std::vector<FileMove>&, juce::StringArray& failed);   // returns how many
+    Changes changes;
+    // "Edit Tags (12 Files)", or "" with nothing to undo (or redo).
+    juce::String nextChange (bool undoing) const;
+    bool isOld (bool undoing) const;      // made a while ago: asked about before it's undone
+    void undoChange() { change (true); }
+    void redoChange() { change (false); }
 
     //==========================================================================
     // The message line.
@@ -223,6 +236,11 @@ private:
     int heldBack = -1;                // the playlist playing, if plays have changed what it holds since
     bool playsDirty = false;
     bool savePlays();
+    void change (bool undoing);
+    void makeWay (const std::vector<FileMove>&);
+    void changesHaveChanged();
+    bool changesDirty = false;
+    int stuck = 0;                    // times in a row the next step couldn't be undone (or redone) at all
     bool quitting = false;
     double startedAt = juce::Time::getMillisecondCounterHiRes() / 1000.0;
     int saveCountdown = 0;

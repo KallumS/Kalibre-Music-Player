@@ -5,6 +5,13 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.8.0 (31 December 2026)
+
+- **Undo and Redo** (Edit menu, Command-Z and Command-Shift-Z) for tag changes
+  and for files renamed or moved, however many at once, even after the player's
+  been closed. What's been changed since isn't overwritten (0041).
+- A play is timed from the song's start, even when the computer's busy.
+
 ## 0.7.0 (31 December 2026)
 
 - **Play counts**: a Plays column, and `play_count`, `first_played` and

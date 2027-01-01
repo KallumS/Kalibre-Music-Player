@@ -118,6 +118,12 @@ void Controller::loadState()
         int damaged = 0;
         return plays.fromJson (std8 (text), &damaged) ? damaged : -1;
     }));
+    notes.add (settings.load ("Changes.json", [this] (const juce::String& text)
+    {
+        changes = Changes();
+        int damaged = 0;
+        return changes.fromJson (std8 (text), &damaged) ? damaged : -1;
+    }));
     for (auto t : std::vector<Track> (library.tracks())) { plays.stamp (t); library.setPlays (t); }
     notes.removeEmptyStrings();
     loadNote = notes.joinIntoString (" ");
@@ -142,6 +148,8 @@ void Controller::saveAll()
     bool kept = settings.store ("Library.json", str (library.toJson()));
     kept = settings.store ("Playlists.json", str (playlists.toJson())) && kept;
     kept = savePlays() && kept;
+    kept = settings.store ("Changes.json", str (changes.toJson())) && kept;
+    changesDirty = false;             // (not kept, everything's tried again: dirty, below)
     settings.set ("order", (int) order);
     settings.set ("volume", (double) player.volumeDb.load());
     settings.set ("rgMode", (int) replayGain.mode);
@@ -504,7 +512,8 @@ void Controller::handle (const Player::Event& e)
             {
                 nowToken = e.token;
                 nowSince = juce::Time::currentTimeMillis();
-                nowFrom = player.secondsHeard();
+                // From its start, however long ago that was: the window looks only now and then.
+                nowFrom = player.secondsHeard() - (player.currentToken() == e.token ? player.position() : 0.0);
                 nowLength = nowTrack->length;
                 nowCounted = false;
             }
@@ -653,6 +662,8 @@ void Controller::timerCallback()
 {
     for (auto& e : player.poll()) handle (e);
     countHeard();
+    // Kept at once, as the files are changed already; an add-on's many are kept together.
+    if (changesDirty) { changesDirty = false; if (! settings.store ("Changes.json", str (changes.toJson()))) dirty = true; }
     // The playlist that was playing takes in what's been played since, now that it isn't.
     if (heldBack >= 0 && (! playing() || (nowTrack && playlists.playing != heldBack))) { heldBack = -1; refreshAutoPlaylists (true); }
     player.takeRetiredChain();   // a chain the audio thread let go of goes here
@@ -1048,6 +1059,7 @@ void Controller::fileMoved (const std::string& from, const std::string& to)
 {
     library.move (from, to);
     plays.move (from, to);
+    changes.follow (from, to);
     playsDirty = true;
     if (auto it = outside.find (from); it != outside.end()) { auto t = it->second; t.location = to; outside.erase (it); outside[to] = t; }
     for (auto& p : playlists.lists) for (auto& i : p.items) if (i == from) i = to;
@@ -1107,6 +1119,170 @@ std::vector<Track> Controller::selection()
     return out;
 }
 
+//==============================================================================
+// Changes to the files, undone and redone (0041).
+
+namespace
+{
+constexpr juce::int64 aWhile = 10 * 60 * 1000, justNow = 2000;
+}
+
+void Controller::changesHaveChanged()
+{
+    stuck = 0;
+    changesDirty = true;
+    listeners.call ([] (Listener& l) { l.changesChanged(); });
+}
+
+tagio::Report Controller::changeTags (const juce::String& title, const std::vector<std::pair<std::string, Tags>>& wanted, bool join)
+{
+    tagio::Report report;
+    std::vector<std::string> written;
+    std::vector<Tags> were;
+    for (auto& [l, tags] : wanted)
+    {
+        // What it was is read from the file: another program may have changed it since the library did.
+        Track was;
+        juce::String error;
+        const bool known = tagio::read (l, was, error);
+        if (! report.write (l, tags)) continue;
+        written.push_back (l);
+        were.push_back (known ? was.tags : track (l).tags);
+    }
+    if (written.empty()) return report;
+    tracksChanged (written);
+    ChangeStep step { std8 (title), juce::Time::currentTimeMillis(), {}, {} };
+    for (size_t k = 0; k < written.size(); ++k)
+        if (auto c = tagChange (written[k], were[k], track (written[k]).tags); ! c.before.empty() || ! c.after.empty()) step.tags.push_back (std::move (c));
+    if (step.size() == 0) return report;
+    const bool joined = join && ! changes.undo.empty() && step.when - changes.undo.back().when < justNow;
+    changes.add (std::move (step), joined);
+    changesHaveChanged();
+    return report;
+}
+
+// What's playing can't move to another folder under the decoder: it's stopped first if it's among them.
+void Controller::makeWay (const std::vector<FileMove>& moves)
+{
+    if (! nowTrack) return;
+    for (auto& m : moves)
+        if (m.from == nowTrack->location && location::directory (m.from) != location::directory (m.to)) { stop(); return; }
+}
+
+int Controller::moveFiles (const juce::String& title, const std::vector<FileMove>& moves, juce::StringArray& failed)
+{
+    makeWay (moves);
+    int done = 0;
+    ChangeStep step { std8 (title), juce::Time::currentTimeMillis(), {}, {} };
+    for (auto& m : moves)
+    {
+        const juce::File from (str (m.from)), to (str (m.to));
+        juce::String error;
+        if (! moveFile (from, to, false, error)) { failed.add (from.getFileName() + ": " + error); continue; }
+        ++done;
+        if (m.from == m.to) continue;
+        fileMoved (m.from, m.to);
+        step.moves.push_back (m);
+    }
+    if (step.size() > 0)
+    {
+        changes.add (std::move (step));
+        changesHaveChanged();
+        listeners.call ([] (Listener& l) { l.libraryChanged(); });
+    }
+    playlistEdited (playlists.active);
+    return done;
+}
+
+juce::String Controller::nextChange (bool undoing) const
+{
+    const auto& list = undoing ? changes.undo : changes.redo;
+    if (list.empty()) return {};
+    const auto n = (int) list.back().size();
+    return str (list.back().title) + " (" + juce::String (n) + (n == 1 ? " File)" : " Files)");
+}
+
+bool Controller::isOld (bool undoing) const
+{
+    const auto& list = undoing ? changes.undo : changes.redo;
+    return ! list.empty() && juce::Time::currentTimeMillis() - list.back().when > aWhile;
+}
+
+void Controller::change (bool undoing)
+{
+    auto& from = undoing ? changes.undo : changes.redo;
+    if (from.empty()) return;
+    auto step = from.back();
+    from.pop_back();
+    ChangeStep did { step.title, juce::Time::currentTimeMillis(), {}, {} }, left { step.title, step.when, {}, {} };
+    juce::StringArray failed, since;
+
+    if (! step.moves.empty())
+    {
+        auto moves = step.moves;
+        if (undoing)
+        {
+            // Back the way they came, the last first: a name one took may have been another's.
+            std::reverse (moves.begin(), moves.end());
+            for (auto& m : moves) std::swap (m.from, m.to);
+        }
+        makeWay (moves);
+        for (auto& m : moves)
+        {
+            const juce::File here (str (m.from)), there (str (m.to));
+            juce::String error;
+            const bool moved = moveFile (here, there, false, error);
+            if (moved) fileMoved (m.from, m.to);
+            else failed.add (here.getFileName() + ": " + error);
+            (moved ? did : left).moves.push_back (undoing ? FileMove { m.to, m.from } : m);
+        }
+        if (undoing) for (auto* s : { &did, &left }) std::reverse (s->moves.begin(), s->moves.end());
+    }
+
+    std::vector<std::string> written;
+    for (auto& c : step.tags)
+    {
+        const auto name = str (location::fileName (c.location));
+        Track now;
+        juce::String error;
+        if (! tagio::read (c.location, now, error)) { failed.add (name + ": " + error); left.tags.push_back (c); continue; }
+        auto tags = now.tags;
+        auto mine = c;
+        const auto others = applyChange (mine, tags, undoing);
+        if (tags != now.tags && ! tagio::write (c.location, tags, error)) { failed.add (name + ": " + error); left.tags.push_back (c); continue; }
+        written.push_back (c.location);
+        juce::StringArray fields;
+        for (auto& f : others) fields.add (str (f).toUpperCase());
+        if (! fields.isEmpty()) since.add (name + ": " + fields.joinIntoString (", "));
+        if (! mine.before.empty() || ! mine.after.empty()) did.tags.push_back (std::move (mine));
+    }
+    if (! written.empty()) tracksChanged (written);
+
+    // What couldn't be, a drive that's away perhaps, waits to be tried again; if none of it can be a
+    // second time, it's let go, so it doesn't stand in the way of the one before.
+    const bool nothing = written.empty() && did.size() == 0;
+    const bool letGo = nothing && stuck > 0;
+    const int tries = nothing && ! letGo ? stuck + 1 : 0;
+    const auto count = (int) did.size();   // not those whose every field was changed since
+    if (left.size() > 0 && ! letGo) from.push_back (std::move (left));
+    if (did.size() > 0) (undoing ? changes.redo : changes.undo).push_back (std::move (did));
+    changesHaveChanged();
+    stuck = tries;
+    listeners.call ([] (Listener& l) { l.libraryChanged(); });
+    playlistEdited (playlists.active);
+
+    const juce::String word (undoing ? "undone" : "redone");
+    juce::String m = nothing    ? str (step.title) + " not " + word + ": " + tagio::few (failed) + "."
+                   : count == 0 ? str (step.title) + " not " + word + "."
+                                : str (step.title) + " " + word + " in " + juce::String (count) + (count == 1 ? " file." : " files.");
+    if (! nothing && ! failed.isEmpty()) m << " Not " << word << ": " << tagio::few (failed) << ".";
+    if (letGo) m << " It's been passed over.";
+    else if (! failed.isEmpty()) m << " Put that right and choose " << (undoing ? "Undo" : "Redo") << " again.";
+    if (! since.isEmpty()) m << " Changed since, so left as they are: " << tagio::few (since) << ".";
+    say (m, ! failed.isEmpty() || ! since.isEmpty());
+}
+
+//==============================================================================
 std::optional<Track> Controller::readTrack (const std::string& l)
 {
     const auto& t = track (l);
@@ -1114,20 +1290,17 @@ std::optional<Track> Controller::readTrack (const std::string& l)
     return t;
 }
 
-bool Controller::writeTags (const std::string& l, const Tags& changes)
+bool Controller::writeTags (const std::string& l, const Tags& wanted)
 {
     Tags tags = track (l).tags;
-    for (auto& [k, v] : changes)
+    for (auto& [k, v] : wanted)
     {
         if (v.empty()) tags.erase (k);
         else tags[k] = v;
     }
-    tagio::Report report;
-    const bool written = report.write (l, tags);
+    const auto report = changeTags ("Add-on's Tag Changes", { { l, tags } }, true);
     if (report.troubled()) say (report.message ("Tags written to"), true);
-    if (! written) return false;
-    tracksChanged ({ l });
-    return true;
+    return report.written > 0;
 }
 
 void Controller::print (const std::string& addon, const std::string& text)

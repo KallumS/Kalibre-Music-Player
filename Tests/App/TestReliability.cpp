@@ -914,3 +914,185 @@ TEST ("plays (0040): View > History lists them, the latest first; played again, 
     CHECK_EQ (HistoryView::whenText (juce::Time (2025, 11, 30, 23, 5), now), juce::String ("30 Dec 2025"));
     CHECK_EQ (HistoryView::whenText (juce::Time (2026, 0, 1, 8, 5), juce::Time (2026, 4, 1, 9, 0)), juce::String ("1 Jan 08:05"));
 }
+
+//==============================================================================
+namespace
+{
+struct Files   // three tagged songs in a folder of their own, in the library, and a player
+{
+    explicit Files (const juce::String& name) : dir (place (name)), music (place (name + "-music")), c (std::make_unique<Controller> (dir, false))
+    {
+        for (int k = 1; k <= 3; ++k)
+        {
+            const auto file = "reliable/" + name + "-music/" + juce::String (k) + ".flac";
+            f.push_back (at (test::write (file, test::fmt ("flac"), 48000, 24000, [] (int ch, int i) { return test::sine (ch, i, 48000.0); })));
+            juce::String error;
+            CHECK (tagio::write (f.back(), { { "title", { "Song " + std::to_string (k) } }, { "artist", { "One", "Two" } }, { "genre", { "Jazz" } } }, error));
+        }
+        c->addFolder (music);
+        CHECK (test::waitFor ([&] { return c->library.size() == 3 && ! c->scanning(); }));
+        c->addLocations (0, f);
+    }
+    static Tags on (const std::string& l) { Track t; juce::String e; tagio::read (l, t, e); return t.tags; }
+    static std::string one (const std::string& l, const char* field) { Track t; juce::String e; tagio::read (l, t, e); return t.first (field); }
+    // Every title set, as the tag editor does.
+    void title (const std::string& to)
+    {
+        std::vector<std::pair<std::string, Tags>> wanted;
+        for (auto& l : f) { auto t = c->track (l).tags; t["title"] = { to }; t.erase ("genre"); t["mood"] = { "Calm" }; wanted.emplace_back (l, t); }
+        CHECK_EQ (c->changeTags ("Edit Tags", wanted).written, 3);
+    }
+    void start() { c.reset(); c = std::make_unique<Controller> (dir, false); }
+    juce::File dir, music;
+    std::vector<std::string> f;
+    std::unique_ptr<Controller> c;
+};
+} // namespace
+
+TEST ("undo (0041): tags written to many files go back, and forward again, also after the player's been closed")
+{
+    Files x ("undo-tags");
+    const auto was = Files::on (x.f[0]);
+    x.title ("Wrong");
+    const auto became = Files::on (x.f[0]);
+    CHECK_EQ (x.c->nextChange (true), juce::String ("Edit Tags (3 Files)"));
+    CHECK_EQ (x.c->nextChange (false), juce::String());
+    x.start();
+    CHECK (x.c->messageText.isEmpty());
+    x.c->undoChange();
+    CHECK (Files::on (x.f[0]) == was);
+    CHECK_EQ (Files::one (x.f[2], "title"), std::string ("Song 3"));
+    CHECK_EQ (x.c->library.find (x.f[1])->first ("title"), std::string ("Song 2"));   // the library knows
+    CHECK_EQ (x.c->messageText, juce::String ("Edit Tags undone in 3 files."));
+    CHECK_EQ (x.c->nextChange (true), juce::String());
+    x.c->redoChange();
+    CHECK (Files::on (x.f[0]) == became);
+    CHECK_EQ (x.c->nextChange (true), juce::String ("Edit Tags (3 Files)"));
+}
+
+TEST ("undo (0041): what's been changed since by something else is left as it is, and said")
+{
+    Files x ("undo-since");
+    x.title ("Wrong");
+    juce::String error;
+    auto t = Files::on (x.f[1]);
+    t["title"] = { "By another program" };
+    t["comment"] = { "Added since" };
+    CHECK (tagio::write (x.f[1], t, error));
+    x.c->undoChange();
+    CHECK_EQ (Files::one (x.f[0], "title"), std::string ("Song 1"));
+    const auto now = Files::on (x.f[1]);
+    CHECK_EQ (now.at ("title")[0], std::string ("By another program"));
+    CHECK_EQ (now.at ("comment")[0], std::string ("Added since"));
+    CHECK_EQ (now.at ("genre")[0], std::string ("Jazz"));
+    CHECK (x.c->messageText.contains ("2.flac: TITLE") && x.c->messageImportant);
+
+    // All of it changed since: nothing's undone, and it isn't said to be.
+    auto u = Files::on (x.f[2]);
+    u["title"] = { "Mine" };
+    CHECK_EQ (x.c->changeTags ("Edit Tags", { { x.f[2], u } }).written, 1);
+    u["title"] = { "Theirs" };
+    CHECK (tagio::write (x.f[2], u, error));
+    x.c->undoChange();
+    CHECK_EQ (Files::one (x.f[2], "title"), std::string ("Theirs"));
+    CHECK (x.c->messageText.startsWith ("Edit Tags not undone.") && x.c->messageText.contains ("3.flac: TITLE"));
+}
+
+TEST ("undo (0041): files renamed and moved go back where they were, their playlists and tags with them")
+{
+    Files x ("undo-names");
+    x.title ("Before");
+    auto to = [&] (const juce::String& name) { return at (x.music.getChildFile (name)); };
+    juce::StringArray failed;
+    // Each takes the name the one before it left.
+    CHECK_EQ (x.c->moveFiles ("Rename Files", { { x.f[2], to ("4.flac") }, { x.f[1], to ("3.flac") }, { x.f[0], to ("2.flac") } }, failed), 3);
+    CHECK_EQ (x.c->moveFiles ("Move Files", { { to ("4.flac"), to ("New/Folder/4.flac") } }, failed), 1);
+    CHECK (failed.isEmpty());
+    CHECK_EQ (x.c->playlists.lists[0].items[2], to ("New/Folder/4.flac"));
+    CHECK_EQ (x.c->nextChange (true), juce::String ("Move Files (1 File)"));
+    x.c->undoChange();
+    CHECK (! x.music.getChildFile ("New").exists());   // the folder made for it goes too
+    x.c->undoChange();
+    CHECK (x.c->playlists.lists[0].items == x.f);
+    for (auto& l : x.f) CHECK (juce::File (juce::String (l)).existsAsFile());
+    CHECK (! x.music.getChildFile ("4.flac").exists());
+    x.c->undoChange();                                  // the tags, changed under the first names
+    CHECK_EQ (Files::one (x.f[2], "title"), std::string ("Song 3"));
+    CHECK_EQ (Files::one (x.f[0], "title"), std::string ("Song 1"));
+    x.c->redoChange();
+    x.c->redoChange();
+    x.c->redoChange();
+    CHECK_EQ (x.c->playlists.lists[0].items[2], to ("New/Folder/4.flac"));
+    CHECK_EQ (Files::one (to ("2.flac"), "title"), std::string ("Before"));
+    CHECK (x.c->messageText.contains ("redone"));
+}
+
+TEST ("undo (0041): a file that isn't there waits to be tried again; nothing's written over")
+{
+    Files x ("undo-gone");
+    x.title ("Wrong");
+    const juce::File second (juce::String (x.f[1])), away (x.dir.getChildFile ("away.flac"));
+    CHECK (second.moveFileTo (away));
+    x.c->undoChange();
+    CHECK_EQ (Files::one (x.f[0], "title"), std::string ("Song 1"));
+    CHECK (x.c->messageText.contains ("Not undone: 2.flac"));
+    CHECK_EQ (x.c->nextChange (true), juce::String ("Edit Tags (1 File)"));
+    CHECK (away.moveFileTo (second));
+    x.c->undoChange();
+    CHECK_EQ (Files::one (x.f[1], "title"), std::string ("Song 2"));
+
+    // A name that's been taken since: the file there stays as it is. Tried twice, it's passed over.
+    x.title ("Wrong again");
+    juce::StringArray failed;
+    CHECK_EQ (x.c->moveFiles ("Rename Files", { { x.f[0], at (x.music.getChildFile ("Other.flac")) } }, failed), 1);
+    CHECK (juce::File (juce::String (x.f[0])).replaceWithText ("somebody else's"));
+    x.c->undoChange();
+    CHECK (x.c->messageText.contains ("not undone") && x.c->messageText.contains ("already exists"));
+    CHECK_EQ (x.c->nextChange (true), juce::String ("Rename Files (1 File)"));
+    x.c->undoChange();
+    CHECK (x.c->messageText.contains ("passed over"));
+    CHECK_EQ (x.c->nextChange (true), juce::String ("Edit Tags (3 Files)"));
+    CHECK_EQ (juce::File (juce::String (x.f[0])).loadFileAsString(), juce::String ("somebody else's"));
+    CHECK (x.music.getChildFile ("Other.flac").existsAsFile());
+}
+
+TEST ("undo (0041): the Edit menu says what; an add-on's many are one; one from a while ago is asked about first")
+{
+    Files x ("undo-menu");
+    MainComponent main (*x.c);
+    auto named = [&] (int id) { juce::ApplicationCommandInfo i (id); main.getCommandInfo (id, i); return i.shortName + ((i.flags & juce::ApplicationCommandInfo::isDisabled) ? " (off)" : ""); };
+    CHECK_EQ (named (cmd::undo), juce::String ("Undo (off)"));
+    for (auto& l : x.f) CHECK (x.c->writeTags (l, { { "mood", { "Calm" } }, { "genre", {} } }));
+    CHECK_EQ (named (cmd::undo), juce::String ("Undo Add-on's Tag Changes (3 Files)"));
+    main.commands.invokeDirectly (cmd::undo, false);
+    CHECK_EQ (Files::on (x.f[2]).count ("mood"), (size_t) 0);
+    CHECK_EQ (Files::one (x.f[2], "genre"), std::string ("Jazz"));
+    CHECK_EQ (named (cmd::redo), juce::String ("Redo Add-on's Tag Changes (3 Files)"));
+    main.commands.invokeDirectly (cmd::redo, false);
+    CHECK_EQ (Files::one (x.f[0], "mood"), std::string ("Calm"));
+
+    x.c->changes.undo.back().when -= 3600 * 1000;
+    main.commands.invokeDirectly (cmd::undo, false);
+    CHECK_EQ (Files::one (x.f[0], "mood"), std::string ("Calm"));   // not yet
+    auto* asked = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+    CHECK (asked != nullptr);
+    if (! asked) return;
+    asked->exitModalState (1);
+    CHECK (test::waitFor ([&] { return Files::on (x.f[0]).count ("mood") == 0; }));
+}
+
+TEST ("plays (0040): a play is timed from the song's start, however late the window hears of it")
+{
+    ThePlayer p ("plays-late", 1, 2.0);
+    p.c.playItem (0, 0);
+    // Nearly a third of it's heard while the window is busy with something else: nothing's dispatched.
+    for (int k = 0; k < 2000 && p.c.player.bufferedFrames() <= 30000; ++k) { p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 0); juce::Thread::sleep (2); }
+    CHECK (p.c.player.bufferedFrames() > 30000);
+    const auto l = p.c.playlists.lists[0].items[0];
+    for (int k = 0; k < 60; ++k) p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 512);
+    p.ear.settle();
+    CHECK (test::waitFor ([&] { return p.c.player.bufferedFrames() > 30000; }));
+    for (int k = 0; k < 45; ++k) p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 512);   // 1.1 s of 2 now
+    p.ear.settle();
+    CHECK_EQ (p.c.track (l).plays, 1);
+}

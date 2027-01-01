@@ -262,6 +262,9 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
         }
         case 1:
         {
+            m.addCommandItem (cm, cmd::undo);
+            m.addCommandItem (cm, cmd::redo);
+            m.addSeparator();
             m.addCommandItem (cm, cmd::selectAll);
             m.addCommandItem (cm, cmd::removeSelected);
             m.addCommandItem (cm, cmd::cropSelected);
@@ -384,6 +387,14 @@ void MainComponent::getCommandInfo (CommandID id, ApplicationCommandInfo& info)
         case cmd::miniPlayer: info.setTicked (miniMode); break;
         case cmd::showQueue: info.setTicked (layout::find (view.current(), "queue").has_value()); info.setActive (! miniMode); break;
         case cmd::showHistory: info.setTicked (layout::find (view.current(), "history").has_value()); info.setActive (! miniMode); break;
+        case cmd::undo: case cmd::redo:
+        {
+            // Said by name: "Undo Rename Files (12 Files)".
+            const auto what = c.nextChange (id == cmd::undo);
+            info.setActive (what.isNotEmpty());
+            if (what.isNotEmpty()) info.shortName << " " << what;
+            break;
+        }
         case cmd::playPause: info.shortName = c.playing() && ! c.paused() ? "Pause" : "Play"; break;
         default: break;
     }
@@ -456,6 +467,23 @@ bool MainComponent::perform (const InvocationInfo& info)
             return true;
         }
 
+        case cmd::undo: case cmd::redo:
+        {
+            const bool undoing = info.commandID == cmd::undo;
+            const auto what = c.nextChange (undoing);
+            if (what.isEmpty()) return true;
+            if (! c.isOld (undoing)) { undoing ? c.undoChange() : c.redoChange(); return true; }
+            // Something from a while ago may not be what's meant: Command-Z after taking tracks out of a playlist, say.
+            const Time when (undoing ? c.changes.undo.back().when : c.changes.redo.back().when);
+            auto* w = new AlertWindow (String (undoing ? "Undo " : "Redo ") + what + "?",
+                                       "This changes the music files. " + String (undoing ? "It was done on " : "It was undone on ")
+                                           + String (when.getDayOfMonth()) + " " + when.getMonthName (false) + " at " + when.formatted ("%H:%M") + ".",
+                                       MessageBoxIconType::NoIcon);
+            w->addButton (undoing ? "Undo" : "Redo", 1);
+            w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+            ui::present (w, ModalCallbackFunction::create ([this, undoing] (int r) { if (r == 1) { undoing ? c.undoChange() : c.redoChange(); } }), true);
+            return true;
+        }
         case cmd::selectAll:
         {
             std::vector<int> all ((size_t) c.active().items.size());

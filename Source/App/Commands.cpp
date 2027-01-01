@@ -44,6 +44,8 @@ void describe (juce::CommandID id, juce::ApplicationCommandInfo& info)
         case playCd: set ("Play Audio CD", "File", {}); break;
         case ripCd: set ("Rip Audio CD" + dots, "File", {}); break;
 
+        case undo: set ("Undo", "Edit", "Puts back the last change to tags or file names"); key ('z', cmd); break;
+        case redo: set ("Redo", "Edit", "Makes again the change last undone"); key ('z', cmd | shift); break;
         case selectAll: set ("Select All", "Edit", {}); key ('a', cmd); break;
         case removeSelected: set ("Remove from Playlist", "Edit", {}); key (KeyPress::deleteKey); key (KeyPress::backspaceKey); break;
         case cropSelected: set ("Keep Only the Chosen", "Edit", "Remove everything else from the playlist"); break;
