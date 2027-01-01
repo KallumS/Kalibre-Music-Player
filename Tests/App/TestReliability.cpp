@@ -1080,3 +1080,19 @@ TEST ("undo (0041): the Edit menu says what; an add-on's many are one; one from 
     asked->exitModalState (1);
     CHECK (test::waitFor ([&] { return Files::on (x.f[0]).count ("mood") == 0; }));
 }
+
+TEST ("plays (0040): a play is timed from the song's start, however late the window hears of it")
+{
+    ThePlayer p ("plays-late", 1, 2.0);
+    p.c.playItem (0, 0);
+    // Nearly a third of it's heard while the window is busy with something else: nothing's dispatched.
+    for (int k = 0; k < 2000 && p.c.player.bufferedFrames() <= 30000; ++k) { p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 0); juce::Thread::sleep (2); }
+    CHECK (p.c.player.bufferedFrames() > 30000);
+    const auto l = p.c.playlists.lists[0].items[0];
+    for (int k = 0; k < 60; ++k) p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 512);
+    p.ear.settle();
+    CHECK (test::waitFor ([&] { return p.c.player.bufferedFrames() > 30000; }));
+    for (int k = 0; k < 45; ++k) p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 512);   // 1.1 s of 2 now
+    p.ear.settle();
+    CHECK_EQ (p.c.track (l).plays, 1);
+}

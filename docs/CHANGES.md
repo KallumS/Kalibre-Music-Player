@@ -10,6 +10,7 @@ the middle one (0.4.0), an update with five or more major features the first
 - **Undo and Redo** (Edit menu, Command-Z and Command-Shift-Z) for tag changes
   and for files renamed or moved, however many at once, even after the player's
   been closed. What's been changed since isn't overwritten (0041).
+- A play is timed from the song's start, even when the computer's busy.
 
 ## 0.7.0 (31 December 2026)
 

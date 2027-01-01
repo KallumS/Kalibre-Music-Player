@@ -512,7 +512,8 @@ void Controller::handle (const Player::Event& e)
             {
                 nowToken = e.token;
                 nowSince = juce::Time::currentTimeMillis();
-                nowFrom = player.secondsHeard();
+                // From its start, however long ago that was: the window looks only now and then.
+                nowFrom = player.secondsHeard() - (player.currentToken() == e.token ? player.position() : 0.0);
                 nowLength = nowTrack->length;
                 nowCounted = false;
             }
