@@ -180,20 +180,20 @@ private:
         if (op != FileOp::rename) ctx.c.settings.set ("moveFolder", folder.getFullPathName());
         int done = 0;
         StringArray failed;
-        // What's playing can't move under the decoder; it's stopped first if it's among them.
-        if (auto t = ctx.c.nowPlayingTrack(); t && op == FileOp::move && std::find (locations.begin(), locations.end(), t->location) != locations.end()) ctx.c.stop();
-        for (auto& l : locations)
-        {
-            const File from (u8 (l)), to = target (l);
-            String error;
-            if (moveFile (from, to, op == FileOp::copy, error))
+        if (op == FileOp::copy)
+            for (auto& l : locations)
             {
-                ++done;
-                if (op != FileOp::copy) ctx.c.fileMoved (l, to.getFullPathName().toStdString());
+                const File from (u8 (l));
+                String error;
+                if (moveFile (from, target (l), true, error)) ++done;
+                else failed.add (from.getFileName() + ": " + error);
             }
-            else failed.add (from.getFileName() + ": " + error);
+        else
+        {
+            std::vector<FileMove> moves;
+            for (auto& l : locations) moves.push_back ({ l, target (l).getFullPathName().toStdString() });
+            done = ctx.c.moveFiles (op == FileOp::rename ? "Rename Files" : "Move Files", moves, failed);
         }
-        ctx.c.playlistEdited (ctx.c.playlists.active);
         const String verb = op == FileOp::rename ? "renamed" : op == FileOp::move ? "moved" : "copied";
         if (failed.isEmpty()) ctx.c.say (String (done) + (done == 1 ? " file " : " files ") + verb + ".");
         else ctx.c.say (String (done) + (done == 1 ? " file " : " files ") + verb + ". Not " + verb + ": " + failed.joinIntoString ("; ") + ".", true);
@@ -238,9 +238,8 @@ void scanReplayGain (Context& ctx, const std::vector<std::string>& locations, bo
                 for (size_t k = 0; k < locs->size(); ++k) if ((*results)[k]) byAlbum[(*groups)[k]].push_back (&*(*results)[k]);
                 for (auto& [key, list] : byAlbum) albumResults[key] = rg::album (list);
             }
-            tagio::Report report;
             int readOnly = 0;
-            std::vector<std::string> changed;
+            std::vector<std::pair<std::string, Tags>> wanted;
             for (size_t k = 0; k < locs->size(); ++k)
             {
                 if (! (*results)[k]) continue;
@@ -250,9 +249,9 @@ void scanReplayGain (Context& ctx, const std::vector<std::string>& locations, bo
                 if (! tagio::canWrite (l)) { ++readOnly; continue; }
                 Tags tags = ctl.track (l).tags;
                 for (auto& [f, v] : add) tags[f] = v;
-                if (report.write (l, tags)) changed.push_back (l);
+                wanted.emplace_back (l, std::move (tags));
             }
-            ctl.tracksChanged (changed);
+            auto report = ctl.changeTags ("ReplayGain", wanted);
             report.failed.addArray (job.errorsSoFar());   // those that couldn't be measured
             auto m = report.message ("ReplayGain written to");
             if (readOnly > 0) m << " " << readOnly << " measured but read-only.";
@@ -262,8 +261,7 @@ void scanReplayGain (Context& ctx, const std::vector<std::string>& locations, bo
 
 void removeReplayGain (Context& ctx, const std::vector<std::string>& locations)
 {
-    tagio::Report report;
-    std::vector<std::string> changed;
+    std::vector<std::pair<std::string, Tags>> wanted;
     for (auto& l : locations)
     {
         Tags tags = ctx.c.track (l).tags;
@@ -273,9 +271,9 @@ void removeReplayGain (Context& ctx, const std::vector<std::string>& locations)
             if (it->first.rfind ("replaygain_", 0) == 0) { it = tags.erase (it); had = true; }
             else ++it;
         }
-        if (had && report.write (l, tags)) changed.push_back (l);
+        if (had) wanted.emplace_back (l, std::move (tags));
     }
-    ctx.c.tracksChanged (changed);
+    const auto report = ctx.c.changeTags ("Remove ReplayGain Tags", wanted);
     ctx.c.say (report.message ("ReplayGain tags removed from"), report.troubled());
 }
 

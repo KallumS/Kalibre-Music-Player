@@ -82,6 +82,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 
     void playbackChanged() override;
+    void changesChanged() override { commands.commandStatusChanged(); }
     void playlistsChanged() override { menuItemsChanged(); }
     void selectionChanged() override { commands.commandStatusChanged(); }
     void chooseFiles (bool replace);

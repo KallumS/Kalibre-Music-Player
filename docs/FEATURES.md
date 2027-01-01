@@ -1,6 +1,6 @@
 # Features
 
-What was asked for, and where it stands (0.7.0). ✅ done, and tested
+What was asked for, and where it stands (0.8.0). ✅ done, and tested
 automatically on CI; 🟡 done and built on every system, but no automated test
 can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 
@@ -31,6 +31,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 | ✅ Queries and browsing | foobar2000's query syntax (HAS, IS, GREATER, LESS, EQUAL, AFTER, BEFORE, MISSING, PRESENT, DURING LAST, NOT/AND/OR, SORT BY); three facet columns, each any field. Autoplaylists. 36 core tests. |
 | ✅ Batch tagging | Tag editor for many tracks (<multiple values>), tags from file names, track numbering. Tags tested in nine formats. |
 | ✅ Renaming and moving | By title-formatting patterns, with a preview; playlists and the library follow the file. |
+| ✅ Undo and Redo | Tags (edited, from file names, ReplayGain, add-ons') and files renamed or moved; kept after quitting (0041). Tested on files: changed since, missing, their names taken, and names passed from one to the next. |
 | ✅ Format conversion | FLAC, ALAC, WavPack, WAV, AIFF, MP3 (LAME VBR/CBR), AAC, Opus (libopus), Vorbis; tags and covers copied; optional ReplayGain applied; every core. A file cut short in reading or writing isn't made (0026). Songs that share a name are numbered, and originals kept (0036). Tested, in every format. |
 | 🟡 CD ripping | The CD's AIFF files converted, named and tagged from MusicBrainz (editable before ripping). |
 

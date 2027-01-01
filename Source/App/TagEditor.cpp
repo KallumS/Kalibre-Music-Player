@@ -137,7 +137,7 @@ private:
             if (r.added || renamed || r.value != r.originalValue)
                 changes.push_back ({ r.field.toStdString(), r.value.toStdString(), renamed ? r.originalField.toStdString() : std::string() });
         }
-        tagio::Report report;
+        std::vector<std::pair<std::string, Tags>> wanted;
         for (size_t k = 0; k < locations.size(); ++k)
         {
             Tags tags = ctx.c.track (locations[k]).tags;
@@ -147,9 +147,9 @@ private:
                 tags["tracknumber"] = { std::to_string (k + 1) };
                 tags["totaltracks"] = { std::to_string (locations.size()) };
             }
-            report.write (locations[k], tags);
+            wanted.emplace_back (locations[k], std::move (tags));
         }
-        ctx.c.tracksChanged (locations);
+        const auto report = ctx.c.changeTags ("Edit Tags", wanted);
         ctx.c.say (report.message ("Tags written to"), report.troubled());
         if (auto* w = findParentComponentOfClass<DocumentWindow>()) w->closeButtonPressed();
     }
@@ -220,16 +220,18 @@ private:
     void save()
     {
         ctx.c.settings.set ("guessPattern", pattern.getText());
-        tagio::Report report;
+        std::vector<std::pair<std::string, Tags>> wanted;
+        StringArray unfit;
         for (auto& l : locations)
         {
             auto g = tagging::guessFromPath (pattern.getText().toStdString(), l);
-            if (! g) { report.failed.add (u8 (location::fileName (l)) + ": its name doesn't fit the pattern"); continue; }
+            if (! g) { unfit.add (u8 (location::fileName (l)) + ": its name doesn't fit the pattern"); continue; }
             Tags tags = ctx.c.track (l).tags;
             for (auto& [f, v] : *g) tags[f] = v;
-            report.write (l, tags);
+            wanted.emplace_back (l, std::move (tags));
         }
-        ctx.c.tracksChanged (locations);
+        auto report = ctx.c.changeTags ("Tags from File Names", wanted);
+        report.failed.addArray (unfit);
         ctx.c.say (report.message ("Tags from file names written to"), report.troubled());
         if (auto* w = findParentComponentOfClass<DocumentWindow>()) w->closeButtonPressed();
     }

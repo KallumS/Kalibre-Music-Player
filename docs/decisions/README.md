@@ -44,3 +44,4 @@ One record per choice, by number. Code comments cite them: "(decision 0014)".
 | 0038 | [What couldn't be done is said: tags and playing](0038-what-couldnt-be-done-is-said.md) |
 | 0039 | [The queue as a panel](0039-queue-panel.md) |
 | 0040 | [Play counts and the history](0040-plays.md) |
+| 0041 | [Undo for tags and file names](0041-undo.md) |

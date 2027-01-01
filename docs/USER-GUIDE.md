@@ -4,7 +4,7 @@
 
 Kalibre Player plays, organises, tags and converts your music, on an Apple
 silicon Mac, Windows or Linux. This guide covers every part of it, as of
-version 0.7.0. Its icon is Kalibre's K on a blue tile, with level bars down
+version 0.8.0. Its icon is Kalibre's K on a blue tile, with level bars down
 its side.
 
 The keys are written as a Mac has them. **On Windows and Linux, Command is
@@ -254,6 +254,22 @@ The tags work the same in every format: ID3 in MP3, Vorbis comments in FLAC,
 Ogg and Opus, MP4 atoms in AAC and ALAC, APE tags, WMA's and WAV's and
 AIFF's own.
 
+**Made a mistake?** **Edit > Undo** (Command-Z) puts back the last change to tags
+or file names, however many files it was in. The menu says what it is: "Undo Edit
+Tags (12 Files)". Choose it again for the one before. **Redo** (Command-Shift-Z)
+makes the change again.
+
+- It covers tag edits, tags from file names, ReplayGain tags, add-ons' tag
+  changes, and files renamed or moved. It doesn't cover playlists, the queue,
+  play counts, or files you've copied or converted.
+- It still works after you've quit and opened the player again. It keeps the
+  last 50 changes.
+- A field you've changed since, here or in another program, is left as it is. The
+  message at the top says which.
+- If a file can't be found (its drive is unplugged, say), plug it in and choose
+  Undo again. If none can be found the second time, that change is passed over.
+- For a change more than ten minutes old, the player asks first.
+
 ## 7. Renaming, moving and copying files
 
 **Edit > Rename Files…, Move Files…, Copy Files…** (or right-click > Files)
@@ -437,6 +453,7 @@ a command and press the keys. They're kept.
 | Remove Playlist | Command-W | Ctrl+W |
 | Select All | Command-A | Ctrl+A |
 | Remove from Playlist | Delete | Delete |
+| Undo / Redo (tags and file names) | Command-Z / Command-Shift-Z | Ctrl+Z / Ctrl+Shift+Z |
 | Search the Library | Command-F | Ctrl+F |
 | Edit Tags… | Command-I | Ctrl+I |
 | Convert… | Command-Shift-K | Ctrl+Shift+K |
@@ -500,7 +517,7 @@ Your library, playlists, settings, layout, keys, plug-in chain and add-ons:
 | Linux | ~/.config/Kalibre Player |
 
 Library.json is the library, Playlists.json the playlists, Plays.json
-the play counts and history, Settings.xml the rest, Plug-ins.xml the plug-ins found, and Add-ons the add-ons.
+the play counts and history, Changes.json what can be undone, Settings.xml the rest, Plug-ins.xml the plug-ins found, and Add-ons the add-ons.
 
 **Backups** holds copies the player makes by itself: the first of each day, for
 seven days, and the save before the last. If a file is damaged, the newest good
