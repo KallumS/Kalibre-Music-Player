@@ -116,7 +116,8 @@ elseif(WIN32)
     # Windows (decision 0020): folders watched by ReadDirectoryChangesW, media keys as hot keys.
     target_sources(KPApp PRIVATE Source/App/FilePanelsOther.cpp Source/Engine/FolderWatcherWin.cpp Source/App/MediaKeysWin.cpp)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    target_sources(KPApp PRIVATE Source/App/FilePanelsOther.cpp Source/Engine/FolderWatcherLinux.cpp Source/App/MediaKeysOther.cpp
+    target_sources(KPApp PRIVATE Source/App/FilePanelsOther.cpp Source/Engine/FolderWatcherLinux.cpp Source/App/MediaKeysLinux.cpp
+                                 Source/App/DesktopBus.cpp
                                  Source/App/XErrorsLinux.cpp)
     # X errors passed over, never the end of the player (0023).
     find_package(X11 REQUIRED)
@@ -195,7 +196,11 @@ if(KP_BUILD_TESTS)
         target_compile_options(archive_static PRIVATE -fno-sanitize=undefined)
     endif()
     target_sources(KPAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestFormats.cpp Tests/App/TestPlayer.cpp
-                                      Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp Tests/App/TestFromKalibre.cpp Tests/App/TestThemeManager.cpp Tests/App/TestReliability.cpp)
+                                      Tests/App/TestArchives.cpp Tests/App/TestTags.cpp Tests/App/TestJobs.cpp Tests/App/TestWindow.cpp Tests/App/TestPlatform.cpp Tests/App/TestPlugins.cpp Tests/App/TestFromKalibre.cpp Tests/App/TestThemeManager.cpp Tests/App/TestReliability.cpp Tests/App/TestDesktopBus.cpp)
+    # The desktop's message bus is Linux's (0045), and its tests run on a Mac too, against a bus of their own.
+    if(APPLE)
+        target_sources(KPAppTests PRIVATE Source/App/DesktopBus.cpp)
+    endif()
     target_include_directories(KPAppTests PRIVATE Tests)
     target_compile_definitions(KPAppTests PRIVATE JUCE_STANDALONE_APPLICATION=1 KP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(KPAppTests PRIVATE KPApp juce::juce_recommended_config_flags)

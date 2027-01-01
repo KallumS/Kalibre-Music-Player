@@ -31,8 +31,8 @@ a scale:
   and **AU and VST3 effects** in a chain.
 - **Meters**: oscilloscope, goniometer with correlation, spectrum, peak and
   RMS meter, and an EBU R128 loudness meter.
-- Play/pause, next and previous on the keyboard's media keys (Mac and
-  Windows), AirPods and Control Centre.
+- Play/pause, next and previous on the keyboard's media keys, AirPods, Control
+  Centre and a Linux desktop's own controls.
 
 **Library, tags and files**
 - **A library that watches its folders**: what's added, changed or removed

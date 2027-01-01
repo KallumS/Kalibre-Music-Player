@@ -19,6 +19,8 @@ KalibrePlayer-macOS); Windows' `.zip` and Linux's `.tar.gz` come from the same r
 
 ## Where it was left
 
+0.12.0 on the branch `claude/linux-media-keys` (1 January 2027): media keys on Linux (0045).
+
 0.11.0 (1 January 2027), in `main` but not released: finding duplicates (0044), after undo
 for tags and file names (0.8.0, 0041), the output at each song's rate (0.9.0, 0042) and a
 Mac's output kept to the player (0.10.0, 0043). With the queue panel (0039) and play counts

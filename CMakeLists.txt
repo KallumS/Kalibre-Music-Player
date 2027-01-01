@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KalibrePlayer VERSION 0.11.0 LANGUAGES C CXX)
+project(KalibrePlayer VERSION 0.12.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -56,6 +56,8 @@ add_library(KPCore STATIC
     Source/Core/Playlists.cpp
     Source/Core/Plays.cpp
     Source/Core/Duplicates.cpp
+    Source/Core/DBus.cpp
+    Source/Core/Mpris.cpp
     Source/Core/Changes.cpp
     Source/Core/ReplayGain.cpp
     Source/Core/AudioCd.cpp
@@ -81,6 +83,7 @@ if(KP_BUILD_TESTS)
         Tests/Core/TestPlaylists.cpp
         Tests/Core/TestPlays.cpp
         Tests/Core/TestDuplicates.cpp
+        Tests/Core/TestMpris.cpp
         Tests/Core/TestRates.cpp
         Tests/Core/TestChanges.cpp
         Tests/Core/TestReplayGain.cpp

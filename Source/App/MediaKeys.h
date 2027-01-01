@@ -1,7 +1,7 @@
 /*
     MediaKeys - the keyboard's play, next and previous keys, AirPods and
     Control Centre's Now Playing (decision 0017), through the Mac's remote
-    command centre. Elsewhere, nothing.
+    command centre; hot keys on Windows; the desktop's message bus on Linux (0045).
 */
 
 #pragma once

@@ -1,6 +1,6 @@
 # Features
 
-What was asked for, and where it stands (0.11.0). ✅ done, and tested
+What was asked for, and where it stands (0.12.0). ✅ done, and tested
 automatically on CI; 🟡 done and built on every system, but no automated test
 can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 
@@ -56,7 +56,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 |---|---|
 | ✅ Mac (Apple silicon) | The first; built and tested on CI. |
 | ✅ Windows (64-bit) | Built and tested on CI (MSVC, FFmpeg from vcpkg). CDs read from the drive, folders watched with ReadDirectoryChangesW, media keys as hot keys: 🟡. |
-| ✅ Linux (64-bit) | Built and tested on CI; a .tar.gz with an installer. CDs read from the drive (🟡); folders watched with inotify (tested). |
+| ✅ Linux (64-bit) | Built and tested on CI; a .tar.gz with an installer. CDs read from the drive (🟡); folders watched with inotify (tested); media keys and what's playing through the desktop (MPRIS, 0045), tested against a bus of the tests' own and a real one, on a desktop 🟡. |
 
 ## Asked for later
 
@@ -69,7 +69,7 @@ can reach it, and it hasn't yet been tried by hand; ⬜ not yet.
 ## To try by hand
 
 A real drive unplugged while its music is in the library, and while a song on it plays, and plugged in again; a real audio CD (play and rip) on each system; AU and VST3 plug-ins and their
-windows (one open while the chain changes, on the Mac: 0022); the media keys (Mac, Windows); folder watching on Windows; the mini
+windows (one open while the chain changes, on the Mac: 0022); the media keys on each system (on Linux, in GNOME and KDE); folder watching on Windows; the mini
 player on Windows and Linux.
 
 ## Not yet
@@ -77,6 +77,5 @@ player on Windows and Linux.
 - ⬜ Signing with an Apple Developer ID (first launch needs right-click > Open).
 - ⬜ Crossfade on manual track changes (they cut cleanly).
 - ⬜ Writing tags inside archives (they're read-only).
-- ⬜ Media keys on Linux (MPRIS, through D-Bus).
 - ⬜ Signing on Windows (SmartScreen asks once).
 - ⬜ Accurate-rip verification when ripping CDs.

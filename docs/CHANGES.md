@@ -5,6 +5,12 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.12.0 (1 January 2027)
+
+- **Media keys on Linux.** The keyboard's keys, headphones' buttons and the desktop's
+  own controls play, pause and skip, and the desktop shows what's playing with its
+  cover (0045).
+
 ## 0.11.0 (1 January 2027)
 
 - **File > Find Duplicates** shows the songs the library has more than once: by

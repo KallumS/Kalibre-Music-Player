@@ -48,3 +48,4 @@ One record per choice, by number. Code comments cite them: "(decision 0014)".
 | 0042 | [The output at each song's own rate](0042-exact-output.md) |
 | 0043 | [The output kept to the player](0043-exclusive-output.md) |
 | 0044 | [Finding duplicates](0044-duplicates.md) |
+| 0045 | [Media keys on Linux](0045-linux-media-keys.md) |
