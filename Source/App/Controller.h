@@ -22,6 +22,7 @@
 #include "OutputHold.h"
 #include "Settings.h"
 #include "TagIO.h"
+#include "Trash.h"
 #include "Updates.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
@@ -178,6 +179,14 @@ public:
     tagio::Report changeTags (const juce::String& title, const std::vector<std::pair<std::string, Tags>>& wanted, bool join = false);
     int moveFiles (const juce::String& title, const std::vector<FileMove>&, juce::StringArray& failed);   // returns how many
     Changes changes;
+    // Copies of a song moved to the Trash (0044). What named one names the one that's kept ("" for none).
+    // Nothing goes unless it's as it was when it was found, and the one kept is there and is another file.
+    struct Copy { std::string location, kept; std::int64_t size = 0, modified = 0; };
+    int trashCopies (const std::vector<Copy>&);
+    std::function<bool (const juce::File&)> moveToTrash = [] (const juce::File& f) { return kp::moveToTrash (f); };   // the tests have a bin of their own
+    // What's been listened to, to find songs that sound the same, until the player's closed.
+    std::unordered_map<std::string, std::string> soundPrints;
+    static std::string printKey (const Track& t) { return std::to_string (t.modified) + "/" + std::to_string (t.fileSize) + "/" + t.location; }
     // "Edit Tags (12 Files)", or "" with nothing to undo (or redo).
     juce::String nextChange (bool undoing) const;
     bool isOld (bool undoing) const;      // made a while ago: asked about before it's undone

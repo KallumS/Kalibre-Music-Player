@@ -5,6 +5,7 @@
 #include "TagIO.h"
 #include "TitleFormat.h"
 
+#include <bit>
 #include <cmath>
 #include <mutex>
 #include <set>
@@ -219,6 +220,38 @@ bool measure (std::unique_ptr<juce::InputStream> in, const juce::String& name, r
     }
     if (d->failed()) { error = cutShort; return false; }
     result = a.finish();
+    return true;
+}
+
+bool soundPrint (const std::string& location, std::string& print, juce::String& error, const std::atomic<bool>* cancel)
+{
+    print.clear();
+    auto in = sources::open (location, error);
+    if (! in) return false;
+    auto d = Decoder::open (std::move (in), juce::String::fromUTF8 (location::fileName (location).c_str()), error);
+    if (! d) return false;
+    const int rate = d->info().sampleRate, channels = std::clamp (d->info().channels, 1, 8);
+    d->setOutput (rate, channels);
+    // Two sums made in different ways, of 64 bits each: two songs alike in both by chance won't be met with.
+    std::uint64_t a = 0xcbf29ce484222325ull, b = 0x9e3779b97f4a7c15ull;
+    std::int64_t frames = 0;
+    std::vector<float> block ((size_t) 8192 * (size_t) channels);
+    for (;;)
+    {
+        if (cancel && cancel->load()) { error = "stopped"; return false; }
+        const int got = d->read (block.data(), 8192);
+        if (got <= 0) break;
+        frames += got;
+        for (size_t k = 0; k < (size_t) got * (size_t) channels; ++k)
+        {
+            const auto bits = (std::uint64_t) std::bit_cast<std::uint32_t> (block[k] + 0.0f);   // (-0 is 0)
+            a = (a ^ bits) * 0x100000001b3ull;
+            b = std::rotl (b + bits * 0xff51afd7ed558ccdull, 29) * 0xc4ceb9fe1a85ec53ull;
+        }
+    }
+    if (d->failed()) { error = cutShort; return false; }
+    if (frames == 0) { error = "there's no sound in it"; return false; }
+    print = std::to_string (rate) + "/" + std::to_string (channels) + "/" + std::to_string (frames) + "/" + std::to_string (a) + "/" + std::to_string (b);
     return true;
 }
 

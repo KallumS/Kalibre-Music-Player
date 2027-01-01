@@ -19,12 +19,11 @@ KalibrePlayer-macOS); Windows' `.zip` and Linux's `.tar.gz` come from the same r
 
 ## Where it was left
 
-0.10.0 on the branch `claude/exclusive-output` (1 January 2027): a Mac's output kept
-to the player (0043). It follows `claude/exact-output` (pull request 13: the output
-at each song's rate, 0042), which follows `claude/undo` (pull request 12: undo for
-tags and file names, 0041). The queue panel (0039) and play counts with the history
-(0040) are merged. These are the first five of a review's new features; the rest, in
-its order, are in the last session's record.
+0.11.0 (1 January 2027), in `main` but not released: finding duplicates (0044), after undo
+for tags and file names (0.8.0, 0041), the output at each song's rate (0.9.0, 0042) and a
+Mac's output kept to the player (0.10.0, 0043). With the queue panel (0039) and play counts
+(0040), these are the first six of a review's new features; the rest, in its order, are in
+the last session's record.
 The guide's pictures are from 0.3.3, at 2x (Preferences and Add-ons from 0.4.0). What needs trying by hand, and what isn't done,
 is in `docs/FEATURES.md` and the last session's record; the first
 conversation, whole, is in `docs/sessions/2026-11-25-chat-history.md`. At the

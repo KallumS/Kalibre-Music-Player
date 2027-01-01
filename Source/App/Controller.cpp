@@ -1,10 +1,12 @@
 #include "PluginWindows.h"
 #include "Controller.h"
 #include "KeptFile.h"
+#include "Platform.h"
 #include "Sources.h"
 #include "TagIO.h"
 #include "TitleFormat.h"
 
+#include <filesystem>
 #include <random>
 
 namespace kp
@@ -1374,6 +1376,57 @@ int Controller::moveFiles (const juce::String& title, const std::vector<FileMove
         listeners.call ([] (Listener& l) { l.libraryChanged(); });
     }
     playlistEdited (playlists.active);
+    return done;
+}
+
+int Controller::trashCopies (const std::vector<Copy>& those)
+{
+    const juce::String bin (platform::words().trash);
+    int done = 0;
+    juce::StringArray failed;
+    std::vector<std::string> gone, kept;
+    for (auto& copy : those)
+    {
+        const auto name = str (location::fileName (copy.location));
+        const juce::File f (str (copy.location));
+        auto no = [&] (const juce::String& why) { failed.add (name + ": " + why); };
+        if (location::isArchive (copy.location)) { no ("files in archives are read-only"); continue; }
+        if (! f.existsAsFile()) { no ("file not found"); continue; }
+        if (f.getSize() != copy.size || f.getLastModificationTime().toMilliseconds() != copy.modified) { no ("it's been changed since"); continue; }
+        if (! copy.kept.empty())
+        {
+            const auto other = sources::fileOf (copy.kept);
+            if (! other.existsAsFile()) { no ("the copy to be kept isn't there"); continue; }
+            // Two ways to one file (a link, a folder that's in the library twice) aren't two copies.
+            std::error_code e;
+            auto path = [] (const juce::File& x) { return std::filesystem::path (reinterpret_cast<const char8_t*> (x.getFullPathName().toRawUTF8())); };
+            if (std::filesystem::equivalent (path (f), path (other), e) || e) { no ("it's the same file as the one kept"); continue; }
+        }
+        if (nowTrack && nowTrack->location == copy.location) stop();
+        if (! moveToTrash (f)) { no ("it can't be moved to " + bin); continue; }
+        ++done;
+        gone.push_back (copy.location);
+        if (copy.kept.empty()) continue;
+        for (auto& p : playlists.lists) for (auto& i : p.items) if (i == copy.location) i = copy.kept;
+        for (auto& [token, placed] : tokens) if (placed.location == copy.location) placed.location = copy.kept;
+        for (auto& q : upNext) if (q.location == copy.location) q.location = copy.kept;
+        plays.merge (copy.location, copy.kept);
+        kept.push_back (copy.kept);
+    }
+    if (done > 0)
+    {
+        library.remove (gone);
+        for (auto& l : gone) outside.erase (l);
+        dirty = true;
+        refreshAutoPlaylists();
+        playsHaveChanged (kept);
+        for (int p = 0; p < (int) playlists.lists.size(); ++p) playlistEdited (p);
+        listeners.call ([] (Listener& l) { l.libraryChanged(); });
+        listeners.call ([] (Listener& l) { l.playlistsChanged(); });
+    }
+    auto m = juce::String (done) + (done == 1 ? " file" : " files") + " moved to " + bin + ".";
+    if (! failed.isEmpty()) m << " Not moved: " << tagio::few (failed) << ".";
+    say (m, ! failed.isEmpty());
     return done;
 }
 

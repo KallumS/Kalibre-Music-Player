@@ -82,6 +82,7 @@ add_library(KPApp STATIC
     Source/Engine/LibraryScanner.cpp
     Source/Engine/FolderWatcher.cpp
     Source/Engine/OutputHold.cpp
+    Source/Engine/Trash.cpp
     Source/Engine/Jobs.cpp
     Source/Engine/CdDrive.cpp
     Source/Engine/CdRom.cpp
@@ -94,6 +95,7 @@ add_library(KPApp STATIC
     Source/App/PlaylistView.cpp
     Source/App/QueueView.cpp
     Source/App/HistoryView.cpp
+    Source/App/DuplicatesView.cpp
     Source/App/LibraryView.cpp
     Source/App/Visualisers.cpp
     Source/App/TransportBar.cpp

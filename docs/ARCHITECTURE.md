@@ -49,6 +49,8 @@ file / archive entry ──► Sources::open ──► Decoder (FFmpeg + swresam
   written any other way can't be undone (0041).
 - The player never changes the output's rate itself: it holds the song and asks the
   window (`wantsRate`), which always answers (`rateSettled`), or nothing plays (0042).
+- The player deletes no music. Copies go to the Trash, through `trashCopies`, which
+  looks at each file, and at the one kept, just before (0044).
 
 ## Rules easy to break
 

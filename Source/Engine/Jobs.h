@@ -64,6 +64,10 @@ bool convert (std::unique_ptr<juce::InputStream>, const Track&, const ConvertOpt
 bool measure (const std::string& location, rg::Result&, juce::String& error, const std::atomic<bool>* cancel = nullptr);
 bool measure (std::unique_ptr<juce::InputStream>, const juce::String& name, rg::Result&, juce::String& error, const std::atomic<bool>* cancel = nullptr);
 
+// What a track sounds like, as a few letters: the same for two only if every sample of both is the
+// same, whatever they're packed as (0044).
+bool soundPrint (const std::string& location, std::string& print, juce::String& error, const std::atomic<bool>* cancel = nullptr);
+
 // Moves (or copies) a file, making the folders it needs. Never replaces one that's there.
 bool moveFile (const juce::File& from, const juce::File& to, bool copy, juce::String& error);
 

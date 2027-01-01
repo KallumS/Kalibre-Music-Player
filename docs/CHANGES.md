@@ -5,6 +5,13 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.11.0 (1 January 2027)
+
+- **File > Find Duplicates** shows the songs the library has more than once: by
+  title, artist and length, or by what's heard, whatever the tags. Tick the copies
+  not wanted, and they're moved to the Trash; playlists and play counts go over to
+  the copy that's kept (0044).
+
 ## 0.10.0 (1 January 2027)
 
 - **On a Mac, the output can be kept to the player** while music plays
