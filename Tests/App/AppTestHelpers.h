@@ -15,7 +15,7 @@ namespace test
 inline juce::File scratch()
 {
     static const juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                      .getChildFile ("kalibre-player-tests-" + juce::String (juce::Time::currentTimeMillis()));
+                                      .getChildFile ("kalibre-player-tests-" + juce::Uuid().toDashedString());   // its own, for tests run side by side
     dir.createDirectory();
     return dir;
 }

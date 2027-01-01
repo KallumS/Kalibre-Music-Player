@@ -2,8 +2,11 @@
 // be seen from Linux (Kalibre's decision 0023):
 //   KPRender <folder>
 #include "AppTestHelpers.h"
+#include "Commands.h"
 #include "Dialogs.h"
+#include "HistoryView.h"
 #include "MainComponent.h"
+#include "QueueView.h"
 #include "TagIO.h"
 #include "ThemeManager.h"
 
@@ -71,6 +74,31 @@ int main (int argc, char** argv)
         main.layoutView().setLayout (p.root);
         snap (juce::String (++index) + " " + juce::String (p.name));
     }
+    // The queue beside the playlist (0039), empty and with tracks in it.
+    main.layoutView().setLayout (layout::presets().front().root);
+    main.commands.invokeDirectly (cmd::showQueue, false);
+    snap ("Queue Empty");
+    c.addToQueue (0, { 6, 3, 9, 8 });
+    if (auto* q = dynamic_cast<QueueView*> (main.layoutView().find ("queue"))) q->listForTests().selectRow (1);
+    snap ("Queue");
+    c.clearQueue();
+    main.commands.invokeDirectly (cmd::showQueue, false);
+    // What's been played (0040), over a few days; and the playlist on its own, with how often.
+    main.commands.invokeDirectly (cmd::showHistory, false);
+    snap ("History Empty");
+    {
+        const auto now = juce::Time::currentTimeMillis();
+        const std::int64_t minute = 60000, day = 1440 * minute;
+        const std::vector<std::pair<int, std::int64_t>> plays { { 8, 400 * day }, { 5, 9 * day }, { 6, 9 * day - 6 * minute }, { 2, 3 * day }, { 1, 3 * day - 5 * minute }, { 4, day }, { 8, day - 5 * minute }, { 0, 10 * minute }, { 8, 5 * minute } };
+        for (auto [item, ago] : plays) c.plays.add (c.track (c.active().items[(size_t) item]), now - ago);
+        for (auto& l : c.active().items) { Track t = c.track (l); c.plays.stamp (t); c.library.setPlays (t); }
+        c.removeFromHistory ({});
+    }
+    if (auto* h = dynamic_cast<HistoryView*> (main.layoutView().find ("history"))) h->listForTests().selectRow (1);
+    snap ("History");
+    main.commands.invokeDirectly (cmd::showHistory, false);
+    main.layoutView().setLayout (layout::presets()[1].root);
+    snap ("Play Counts");
     main.layoutView().setLayout (layout::presets().front().root);
     main.layoutView().setEditing (true);
     snap ("Editing the Layout");

@@ -1,7 +1,9 @@
 #include "Panels.h"
 #include "EqualizerView.h"
+#include "HistoryView.h"
 #include "LibraryView.h"
 #include "PlaylistView.h"
+#include "QueueView.h"
 #include "TagIO.h"
 #include "TitleFormat.h"
 #include "TransportBar.h"
@@ -14,7 +16,7 @@ using namespace juce;
 const std::vector<PanelType>& panelTypes()
 {
     static const std::vector<PanelType> t {
-        { "playlist", "Playlist" }, { "library", "Library" }, { "album art", "Album Art" }, { "now playing", "Now Playing" },
+        { "playlist", "Playlist" }, { "queue", "Queue" }, { "history", "History" }, { "library", "Library" }, { "album art", "Album Art" }, { "now playing", "Now Playing" },
         { "transport", "Transport" }, { "equalizer", "Equaliser" }, { "oscilloscope", "Oscilloscope" }, { "goniometer", "Goniometer" },
         { "spectrum", "Spectrum" }, { "peak meter", "Peak Meter" }, { "loudness", "Loudness" }, { "add-on console", "Add-on Console" },
     };
@@ -30,6 +32,8 @@ String panelTitle (const std::string& name)
 std::unique_ptr<Component> makePanel (const std::string& name, Context& ctx)
 {
     if (name == "playlist") return std::make_unique<PlaylistView> (ctx);
+    if (name == "queue") return std::make_unique<QueueView> (ctx);
+    if (name == "history") return std::make_unique<HistoryView> (ctx);
     if (name == "library") return std::make_unique<LibraryView> (ctx);
     if (name == "album art") return std::make_unique<AlbumArtView> (ctx);
     if (name == "now playing") return std::make_unique<NowPlayingView> (ctx);

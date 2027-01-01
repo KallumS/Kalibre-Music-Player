@@ -19,8 +19,10 @@ KalibrePlayer-macOS); Windows' `.zip` and Linux's `.tar.gz` come from the same r
 
 ## Where it was left
 
-0.5.1, merged to `main` (31 December): a review's findings mended (0035 to 0038), on top of 0.5.0, Kalibre 1.1.0's themes (0032
-to 0034), and 0.4.0, what Kalibre 1.0.0 learned (0024 to 0031).
+0.7.0 on the branch `claude/queue-panel` (31 December): the queue panel (0039,
+0.6.0) and play counts with the history (0040), the first two of a review's new
+features. The rest, in its order, are in the last session's record. Before them,
+0.5.1 mended the review's findings (0035 to 0038).
 The guide's pictures are from 0.3.3, at 2x (Preferences and Add-ons from 0.4.0). What needs trying by hand, and what isn't done,
 is in `docs/FEATURES.md` and the last session's record; the first
 conversation, whole, is in `docs/sessions/2026-11-25-chat-history.md`. At the

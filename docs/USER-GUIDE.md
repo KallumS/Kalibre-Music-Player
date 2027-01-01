@@ -4,7 +4,7 @@
 
 Kalibre Player plays, organises, tags and converts your music, on an Apple
 silicon Mac, Windows or Linux. This guide covers every part of it, as of
-version 0.5.1. Its icon is Kalibre's K on a blue tile, with level bars down
+version 0.7.0. Its icon is Kalibre's K on a blue tile, with level bars down
 its side.
 
 The keys are written as a Mac has them. **On Windows and Linux, Command is
@@ -107,6 +107,27 @@ front.jpg beside it.
 - **Q** (Edit > Play Next) queues the chosen tracks to play straight after
   this one, in turn. The playlist's first column numbers them until they're
   heard. They stay queued if the playlist changes.
+- **View > Queue** (Command-U) shows the queue beside the playlist, with how
+  long it lasts. Choose it again to put it away; what's queued stays queued.
+  - **Drag** tracks up and down to change the order, or **drag them in** from the
+    playlist, to wherever you want them.
+  - **Double-click** one (or press Return) to play it now; the rest wait on.
+  - **Delete** takes out the chosen ones, and **Clear** all of them. The
+    playlist then goes on after the song you're hearing. Your files and
+    playlists aren't touched.
+  - The queue is empty again when you next open the player.
+
+![The queue beside the playlist](guide/queue.png)
+
+- **View > History** (Command-Y) shows what's been played, the latest first.
+  - **Double-click** one (or press Return) to play it again. If it isn't in the
+    playlist shown, it's added to its end.
+  - **Right-click** for Play Next, Add to the Playlist Shown and Remove from the
+    History. **Clear…** empties the list; play counts stay.
+  - It keeps the last 5,000 plays.
+
+![The history beside the playlist](guide/history.png)
+
 - **The order** (the transport's menu, or Playback > Order):
 
   | Order | What plays next |
@@ -155,6 +176,23 @@ a search query finds, and follow the library as it changes: "genre IS jazz",
 "added DURING LAST 2 WEEKS", "rating GREATER 3". Right-click the tab and
 choose **Make It a Playlist of Its Own** to freeze one.
 
+**File > Ready-Made Autoplaylists** has three: **Most Played**, **Recently
+Played** and **Not Played Yet**. While you play from one, its order stays as it
+is; it catches up when you stop or play from another.
+
+**Play counts**: the **Plays** column says how often each track has been played.
+(If you've changed your columns, right-click the header and choose **Add Plays**
+or **Add Last Played**.)
+
+- A song counts once you've heard **half of it**, or four minutes of a long one.
+  Skipping, pausing and jumping ahead don't count.
+- The player keeps the counts itself. Nothing is written in your music files.
+- Rename and move files **in the player** and their counts follow. Renamed in the
+  Finder or File Explorer, a file starts again from 0.
+- **Edit > Reset Play Counts…** puts the chosen tracks back to 0.
+- To stop counting, turn off **Count plays and keep a listening history** in
+  Preferences > Library.
+
 ## 5. The library
 
 - **Add a folder**: **Add a Folder…** in the library panel, or
@@ -173,6 +211,8 @@ choose **Make It a Playlist of Its Own** to freeze one.
   rating GREATER 3
   comment MISSING
   added DURING LAST 2 WEEKS
+  play_count GREATER 5
+  NOT last_played DURING LAST 4 WEEKS
   %album artist% IS %artist%
   ALL SORT BY %date%
   ```
@@ -349,7 +389,7 @@ Play/Pause and Next.
 Drag the dividers between panels to resize them. Press Command-E again when
 it's done; the layout is kept.
 
-The panels: Playlist, Library, Album Art, Now Playing, Transport, Equaliser,
+The panels: Playlist, Queue, History, Library, Album Art, Now Playing, Transport, Equaliser,
 Oscilloscope, Goniometer, Spectrum, Peak Meter, Loudness, Add-on Console.
 
 **View > Layout** has five ready-made layouts: **Library and Playlist**,
@@ -404,6 +444,8 @@ a command and press the keys. They're kept.
 | Copy File Paths | Command-Option-C | Ctrl+Alt+C |
 | Edit Layout | Command-E | Ctrl+E |
 | Mini Player | Command-Shift-M | Ctrl+Shift+M |
+| Queue | Command-U | Ctrl+U |
+| History | Command-Y | Ctrl+Y |
 | Bigger / smaller text | Command-= / Command-- | Ctrl+= / Ctrl+- |
 | Preferences… | Command-, | Ctrl+, |
 
@@ -441,7 +483,7 @@ Linux (Command-,).
 
 | Tab | What's in it |
 |---|---|
-| Library | The folders the library watches (Add a Folder…, Remove, Rescan), which of them aren't available, and whether choosing in the library fills the Library Selection playlist |
+| Library | The folders the library watches (Add a Folder…, Remove, Rescan), which of them aren't available, and whether choosing in the library fills the Library Selection playlist; and whether plays are counted |
 | Playback | The output device; ReplayGain (which gain, preamps, clipping, measuring tracks without it); crossfade |
 | Plug-ins | The effect chain, and the plug-ins found (scan here) |
 | Keyboard Shortcuts | Every command's keys |
@@ -457,8 +499,8 @@ Your library, playlists, settings, layout, keys, plug-in chain and add-ons:
 | Windows | %APPDATA%\Kalibre Player |
 | Linux | ~/.config/Kalibre Player |
 
-Library.json is the library, Playlists.json the playlists, Settings.xml the
-rest, Plug-ins.xml the plug-ins found, and Add-ons the add-ons.
+Library.json is the library, Playlists.json the playlists, Plays.json
+the play counts and history, Settings.xml the rest, Plug-ins.xml the plug-ins found, and Add-ons the add-ons.
 
 **Backups** holds copies the player makes by itself: the first of each day, for
 seven days, and the save before the last. If a file is damaged, the newest good
@@ -466,7 +508,9 @@ copy is used, and the damaged one is put in Backups too.
 
 - **To go back to a day yourself**: quit the player, copy
   "Playlists 2026-12-29.json" (say) out of Backups, and name it Playlists.json.
-  Library.json and Settings.xml work the same way.
+  Library.json, Plays.json (play counts and the history) and Settings.xml work
+  the same way. A history you've cleared is still in these copies until newer
+  ones have taken their place.
 - **To keep a backup elsewhere**, or **move to another computer**: quit the
   player and copy the whole folder. Your playlists find the music if it's in
   the same place there; if not, add its folder in Preferences > Library, and

@@ -46,6 +46,12 @@ bool addTab (Node& root, const Path&, const std::string& panel);
 bool remove (Node& root, const Path&);
 // Rows and columns with one part become that part; sizes add to 1.
 void tidy (Node&);
+// Where the first panel of a name is.
+std::optional<Path> find (const Node& root, const std::string& panel);
+// A panel put to the right of another (or of the first, without it), with this much of its room;
+// and taken out, its room given back to the one before it (0039).
+bool show (Node& root, const std::string& panel, const std::string& beside, double share);
+bool hide (Node& root, const std::string& panel);
 // Every panel's name, in order.
 std::vector<std::string> panels (const Node&);
 

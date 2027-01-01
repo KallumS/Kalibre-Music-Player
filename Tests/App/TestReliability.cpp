@@ -4,12 +4,15 @@
 #include "Check.h"
 #include "Commands.h"
 #include "Controller.h"
+#include "HistoryView.h"
 #include "Jobs.h"
 #include "MainComponent.h"
+#include "QueueView.h"
 #include "Sources.h"
 #include "TagIO.h"
 
 #include <exception>
+#include <set>
 #include <thread>
 
 using namespace kp;
@@ -36,7 +39,7 @@ std::vector<std::string> songs (int count, double seconds)
 // Plays as an output device would, only sooner, writing down each song as it's heard: "ABC".
 struct Listening
 {
-    explicit Listening (Controller& x) : c (x) {}
+    explicit Listening (Controller& x) : c (x) { c.player.deviceForTest(); }
     Controller& c;
     juce::String heard;
     std::vector<float> l = std::vector<float> (512), r = std::vector<float> (512);
@@ -57,11 +60,8 @@ struct Listening
         {
             const auto now = juce::Time::getMillisecondCounter();
             if (now - last > (juce::uint32) ms || now - start > 180000) return false;
-            if (c.player.bufferedFrames() > 0)
-            {
-                c.player.renderForTest (l.data(), r.data(), 512);
-                last = now;
-            }
+            if (c.player.bufferedFrames() > 0) last = now;
+            c.player.renderForTest (l.data(), r.data(), 512);
             juce::MessageManager::getInstance()->runDispatchLoopUntil (2);
             note();
         }
@@ -74,7 +74,8 @@ struct Listening
         settle();
         return there;
     }
-    void settle() { test::waitFor ([] { return false; }, 150); note(); }
+    // (Rendering nothing still empties the buffer when it's asked, as a device would.)
+    void settle() { test::waitFor ([this] { c.player.renderForTest (l.data(), r.data(), 0); return false; }, 150); note(); }
     bool toTheEnd() { return until ([&] { return ! c.playing(); }); }
 };
 
@@ -196,6 +197,117 @@ TEST ("queue (0035): changing the order, or going back in the song, loses nothin
     p.c.seek (0.2);
     CHECK (p.ear.until ([&] { return p.ear.heard.length() >= 4; }));
     CHECK_EQ (p.ear.heard, juce::String ("ADCD"));
+}
+
+//==============================================================================
+namespace
+{
+// The queue's songs by their letters, in order: "CDE".
+juce::String queued (Controller& c)
+{
+    juce::String s;
+    for (auto& q : c.upNext) s += juce::File (juce::String::fromUTF8 (q.location.c_str())).getFileNameWithoutExtension();
+    return s;
+}
+juce::DragAndDropTarget::SourceDetails dragged (const juce::String& what, juce::Component& to, int row)
+{
+    auto& list = dynamic_cast<QueueView&> (to).listForTests();
+    return { what, &to, { 20, list.getY() + row * list.getRowHeight() + 2 } };
+}
+} // namespace
+
+TEST ("queue panel (0039): put in another order, taken out of, added to in the middle and cleared, it's heard as it's shown")
+{
+    ThePlayer p ("panel-order", 8, 1.5);
+    p.c.playItem (0, 0);
+    CHECK (p.ear.to ("A", 0.2));
+    p.c.addToQueue (0, { 2, 3, 4, 5 });
+    CHECK_EQ (queued (p.c), juce::String ("CDEF"));
+    p.c.moveInQueue ({ p.c.upNext[2].id, p.c.upNext[3].id }, 0);
+    CHECK_EQ (queued (p.c), juce::String ("EFCD"));
+    p.c.moveInQueue ({ p.c.upNext[0].id }, 3);              // before the one at 3
+    CHECK_EQ (queued (p.c), juce::String ("FCED"));
+    p.c.removeFromQueue ({ p.c.upNext[1].id });
+    p.c.addToQueue (0, { 6 }, 1);
+    CHECK_EQ (queued (p.c), juce::String ("FGED"));
+    CHECK (p.ear.until ([&] { return p.ear.heard.length() >= 3; }));
+    CHECK_EQ (p.ear.heard, juce::String ("AFG"));
+    p.c.clearQueue();
+    CHECK (p.c.upNext.empty());
+    CHECK (p.ear.toTheEnd());
+    CHECK_EQ (p.ear.heard, juce::String ("AFGH"));          // the playlist goes on after the one heard
+}
+
+TEST ("queue panel (0039): changed in a song's last moments, when the queued one is already being read, it's still heard as it's shown")
+{
+    for (int what = 0; what < 3; ++what)
+    {
+        ThePlayer p ("panel-late-" + juce::String (what), 5);
+        p.c.playItem (0, 0);
+        CHECK (p.ear.to ("A", 0.5));
+        p.c.addToQueue (0, { 2, 3 });
+        CHECK (p.ear.to ("A", 2.2));
+        if (what == 0) p.c.moveInQueue ({ p.c.upNext[1].id }, 0);
+        if (what == 1) p.c.removeFromQueue ({ p.c.upNext[0].id });
+        if (what == 2) p.c.clearQueue();
+        p.ear.settle();
+        // The song heard goes on from where it was (a slow machine may still be opening it again).
+        CHECK (test::waitFor ([&] { p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 0); return std::abs (p.c.player.position() - 2.2) < 0.1; }));
+        CHECK (p.ear.toTheEnd());
+        CHECK_EQ (p.ear.heard, juce::String (what == 0 ? "ADCDE" : what == 1 ? "ADE" : "ABCDE"));
+    }
+}
+
+TEST ("queue panel (0039): Play Now plays that one, and the rest wait on")
+{
+    ThePlayer p ("panel-now", 6, 1.0);
+    p.c.playItem (0, 0);
+    CHECK (p.ear.to ("A", 0.05));
+    p.c.addToQueue (0, { 1, 2, 3 });
+    p.c.playQueued (p.c.upNext[1].id);
+    CHECK (p.ear.until ([&] { return p.ear.heard.length() >= 4; }));
+    CHECK_EQ (p.ear.heard, juce::String ("ACBD"));
+}
+
+TEST ("queue panel (0039): View > Queue shows it beside the playlist and takes it out; tracks are dropped in, moved and deleted")
+{
+    ThePlayer p ("panel-view", 6);
+    p.main.setSize (1280, 800);
+    auto first = p.main.layoutView().current();
+    layout::tidy (first);
+    const auto before = layout::toJson (first);
+    p.press (cmd::showQueue);
+    auto* view = dynamic_cast<QueueView*> (p.main.layoutView().find ("queue"));
+    CHECK (view != nullptr);
+    if (! view) return;
+    CHECK (view->getWidth() > 150 && view->getHeight() > 200);
+    auto& list = view->listForTests();
+
+    p.c.setSelection ({ 1, 2, 3 });
+    CHECK (view->isInterestedInDragSource (dragged (playlistRows, *view, 0)));
+    view->itemDropped (dragged (playlistRows, *view, 0));
+    CHECK_EQ (queued (p.c), juce::String ("BCD"));
+    p.c.setSelection ({ 5 });
+    view->itemDropped (dragged (playlistRows, *view, 1));
+    CHECK_EQ (queued (p.c), juce::String ("BFCD"));
+
+    // The last dragged to the top; it stays chosen where it's gone.
+    list.selectRow (3);
+    view->itemDropped (dragged ("kalibre-player-queue", *view, 0));
+    CHECK_EQ (queued (p.c), juce::String ("DBFC"));
+    CHECK_EQ (list.getSelectedRow(), 0);
+    CHECK (list.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)));
+    CHECK_EQ (queued (p.c), juce::String ("BFC"));
+    CHECK_EQ ((int) p.c.active().items.size(), 6);
+    // With nothing chosen in it, Delete isn't the playlist's either.
+    list.deselectAllRows();
+    CHECK (view->keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)));
+    CHECK_EQ (queued (p.c), juce::String ("BFC"));
+
+    p.press (cmd::showQueue);
+    CHECK (p.main.layoutView().find ("queue") == nullptr);
+    CHECK_EQ (layout::toJson (p.main.layoutView().current()), before);
+    CHECK_EQ (queued (p.c), juce::String ("BFC"));          // out of sight, still queued
 }
 
 //==============================================================================
@@ -610,4 +722,195 @@ TEST ("playback (0038): a song damaged in the middle plays on past the damage, t
         for (int got; (got = d->read (x.data(), 4096)) > 0;) total += got;
         if (total < 48000 * 5) check::fail (__FILE__, __LINE__, std::string (id) + ": " + std::to_string (total / 48000.0) + " of 6 seconds");
     }
+}
+
+//==============================================================================
+namespace
+{
+// The history's songs, the oldest first: "ABB".
+juce::String played (Controller& c)
+{
+    juce::String out;
+    for (auto& h : c.plays.history()) out << juce::File (juce::String::fromUTF8 (h.location.c_str())).getFileNameWithoutExtension();
+    return out;
+}
+int countOf (Controller& c, int item) { return c.track (c.playlists.lists[0].items[(size_t) item]).plays; }
+} // namespace
+
+TEST ("plays (0040): a song counts once half of it's been heard; skipping, moving on in it and pausing don't count it")
+{
+    ThePlayer p ("plays-half", 4);
+    p.c.playItem (0, 0);
+    CHECK (p.ear.to ("A", 0.6));           // too little of it
+    p.c.next();
+    CHECK (p.ear.to ("B", 0.3));
+    p.c.seek (2.0);                        // near the end, most of it passed over
+    CHECK (p.ear.until ([&] { return p.ear.heard.endsWith ("C"); }));
+    CHECK_EQ (played (p.c), juce::String());
+    CHECK (p.ear.to ("C", 0.5));
+    p.c.pause();
+    for (int k = 0; k < 200; ++k) p.c.player.renderForTest (p.ear.l.data(), p.ear.r.data(), 512);   // two seconds of nothing
+    p.ear.settle();
+    CHECK_EQ (played (p.c), juce::String());
+    p.c.play();
+    CHECK (p.ear.to ("C", 1.7));
+    CHECK_EQ (played (p.c), juce::String ("C"));
+    p.c.seek (0.0);                        // the same play, however much of it's heard again
+    CHECK (p.ear.toTheEnd());
+    CHECK_EQ (played (p.c), juce::String ("CD"));
+    CHECK_EQ (countOf (p.c, 2), 1);
+    CHECK_EQ (countOf (p.c, 0), 0);
+}
+
+TEST ("plays (0040): a repeated song counts each time; the counts are kept, through a restart, a new tag and a new name")
+{
+    const auto dir = place ("plays-kept");
+    const auto song = place ("plays-kept-music").getChildFile ("Song.flac");
+    song.getParentDirectory().createDirectory();
+    CHECK (test::write ("reliable/plays-kept-music/Song.flac", test::fmt ("flac"), 48000, 48000, [] (int c, int i) { return test::sine (c, i, 48000.0); }).existsAsFile());
+    const auto renamed = song.getSiblingFile ("Renamed.flac");
+    {
+        Controller c (dir, false);
+        c.replayGain.mode = rg::Mode::off;
+        c.addFolder (song.getParentDirectory());
+        CHECK (test::waitFor ([&] { return c.library.size() == 1 && ! c.scanning(); }));
+        c.addLocations (0, { at (song) });
+        c.setOrder (Order::repeatTrack);
+        Listening ear (c);
+        c.playItem (0, 0);
+        CHECK (ear.until ([&] { return c.plays.of (at (song)).count >= 3; }));
+        c.stop();
+        CHECK (c.writeTags (at (song), { { "title", { "Another Title" } } }));
+        CHECK (c.library.find (at (song))->plays >= 3);
+    }
+    Controller c (dir, false);
+    CHECK (c.messageText.isEmpty());
+    CHECK (c.library.find (at (song))->plays >= 3);
+    CHECK (c.library.search (Query ("play_count GREATER 2 AND last_played DURING LAST 1 HOUR")).size() == 1);
+    CHECK (song.moveFileTo (renamed));
+    c.fileMoved (at (song), at (renamed));
+    CHECK (c.library.find (at (renamed))->plays >= 3);
+    // Its folder taken out of the library and put back.
+    c.removeFolder (song.getParentDirectory().getFullPathName());
+    CHECK_EQ (c.library.size(), (size_t) 0);
+    c.addFolder (song.getParentDirectory());
+    CHECK (test::waitFor ([&] { return c.library.size() == 1 && ! c.scanning(); }));
+    CHECK (c.library.tracks()[0].plays >= 3);
+    c.resetPlays ({ at (renamed) });
+    CHECK_EQ (c.library.tracks()[0].plays, 0);
+    CHECK (! c.plays.history().empty());
+}
+
+TEST ("plays (0040): an autoplaylist of what's played isn't put in another order by its own songs until it's over")
+{
+    const auto music = place ("plays-auto-music");
+    music.createDirectory();
+    for (auto& s : songs (4, 1.0)) CHECK (juce::File (juce::String (s)).copyFileTo (music.getChildFile (juce::File (juce::String (s)).getFileName())));
+    ThePlayer p ("plays-auto", 1, 1.0);
+    p.c.addFolder (music);
+    CHECK (test::waitFor ([&] { return p.c.library.size() == 4 && ! p.c.scanning(); }));
+    juce::int64 when = juce::Time::currentTimeMillis() - 86400000;
+    for (const char* name : { "D", "C", "B", "A" })
+    {
+        const auto l = at (music.getChildFile (juce::String (name) + ".wav"));
+        p.c.plays.add (p.c.track (l), when += 60000);
+        p.c.resetPlays ({});
+        Track t = p.c.track (l);
+        p.c.plays.stamp (t);
+        p.c.library.setPlays (t);
+    }
+    const int recent = p.c.newAutoPlaylist ("Recently Played", "last_played PRESENT SORT DESCENDING BY %last_played%");
+    const int often = p.c.newAutoPlaylist ("Twice", "play_count GREATER 1");
+    p.c.choosePlaylist (recent);
+    auto order = [&] (int list)
+    {
+        juce::String out;
+        for (auto& l : p.c.playlists.lists[(size_t) list].items) out << juce::File (juce::String (l)).getFileNameWithoutExtension();
+        return out;
+    };
+    CHECK_EQ (order (recent), juce::String ("ABCD"));
+    p.c.playItem (recent, 1);
+    CHECK (p.ear.until ([&] { return p.ear.heard == "BC" && p.c.player.position() > 0.7; }));
+    CHECK_EQ (order (recent), juce::String ("ABCD"));    // as it was, though B is the latest
+    p.ear.settle();
+    CHECK_EQ (order (often), juce::String ("BC"));       // the others are brought up to date
+    p.c.setSelection ({ 0 });                            // A
+    CHECK (p.ear.toTheEnd());
+    CHECK_EQ (p.ear.heard, juce::String ("BCD"));
+    p.ear.settle();
+    CHECK (order (recent) != juce::String ("ABCD"));
+    CHECK (order (recent).endsWith ("A"));
+    CHECK (p.c.selected == std::vector<int> { 3 });      // still A
+}
+
+TEST ("plays (0040): shuffled, every song's heard before any is heard again, though another playlist changes with each")
+{
+    const auto music = place ("plays-shuffle-music");
+    music.createDirectory();
+    for (auto& s : songs (8, 1.0)) CHECK (juce::File (juce::String (s)).copyFileTo (music.getChildFile (juce::File (juce::String (s)).getFileName())));
+    ThePlayer p ("plays-shuffle", 1, 1.0);
+    p.c.addFolder (music);
+    CHECK (test::waitFor ([&] { return p.c.library.size() == 8 && ! p.c.scanning(); }));
+    std::vector<std::string> all;
+    for (auto& t : p.c.library.tracks()) all.push_back (t.location);
+    const int list = p.c.newPlaylist ("All"), often = p.c.newAutoPlaylist ("Played", "play_count GREATER 0");
+    p.c.addLocations (list, all);
+    p.c.setOrder (Order::shuffleTracks);
+    p.c.playItem (list, 0);
+    CHECK (p.ear.until ([&] { return p.c.plays.history().size() >= 8; }));
+    p.c.stop();
+    p.ear.settle();
+    std::set<std::string> different;
+    for (size_t k = 0; k < 8; ++k) different.insert (p.c.plays.history()[k].location);
+    CHECK_EQ (different.size(), (size_t) 8);
+    CHECK_EQ (p.c.playlists.lists[(size_t) often].items.size(), (size_t) 8);
+}
+
+TEST ("plays (0040): View > History lists them, the latest first; played again, taken out, cleared; off, nothing's kept")
+{
+    ThePlayer p ("plays-panel", 3, 1.0);
+    p.press (cmd::showHistory);
+    auto* view = dynamic_cast<HistoryView*> (p.main.layoutView().find ("history"));
+    CHECK (view != nullptr);
+    if (! view) return;
+    auto& list = view->listForTests();
+    p.c.playItem (0, 0);
+    CHECK (p.ear.toTheEnd());
+    CHECK_EQ (played (p.c), juce::String ("ABC"));
+    CHECK_EQ (list.getListBoxModel()->getNumRows(), 3);
+    CHECK (list.getListBoxModel()->getTooltipForRow (0).endsWith ("C.wav"));
+
+    list.selectRow (2);                                  // A stays chosen as another comes above it
+    p.ear.heard = {};
+    list.getListBoxModel()->returnKeyPressed (1);        // B, again
+    CHECK (p.ear.until ([&] { return played (p.c).length() == 4; }));
+    p.c.stop();
+    CHECK (p.ear.heard.startsWith ("B"));
+    CHECK_EQ (list.getSelectedRow(), 3);
+    list.getListBoxModel()->deleteKeyPressed (3);
+    CHECK_EQ (played (p.c), juce::String ("BCB"));
+    CHECK_EQ (countOf (p.c, 0), 1);                      // the count stays
+
+    // One that isn't in the playlist shown is added to it.
+    p.ear.settle();
+    p.c.newPlaylist ("Other");
+    p.c.queueAgain ({ songs (3, 1.0)[2] });
+    CHECK_EQ (p.c.active().items.size(), (size_t) 1);
+    CHECK_EQ (p.c.upNext.size(), (size_t) 1);
+    p.c.clearQueue();
+
+    p.c.clearHistory();
+    CHECK_EQ (list.getListBoxModel()->getNumRows(), 0);
+    p.c.setCountingPlays (false);
+    p.ear.heard = {};
+    p.c.playItem (0, 0);
+    CHECK (p.ear.toTheEnd());
+    CHECK_EQ (played (p.c), juce::String());
+    CHECK_EQ (countOf (p.c, 0), 1);
+
+    const juce::Time now (2026, 0, 1, 9, 0);
+    CHECK_EQ (HistoryView::whenText (juce::Time (2026, 0, 1, 8, 5), now), juce::String ("08:05"));
+    CHECK_EQ (HistoryView::whenText (juce::Time (2025, 11, 31, 23, 5), now), juce::String ("Yesterday 23:05"));
+    CHECK_EQ (HistoryView::whenText (juce::Time (2025, 11, 30, 23, 5), now), juce::String ("30 Dec 2025"));
+    CHECK_EQ (HistoryView::whenText (juce::Time (2026, 0, 1, 8, 5), juce::Time (2026, 4, 1, 9, 0)), juce::String ("1 Jan 08:05"));
 }

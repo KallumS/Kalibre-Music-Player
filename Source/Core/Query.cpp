@@ -239,6 +239,12 @@ std::vector<std::string> valuesOf (const Track& t, const std::string& field)
     const auto f = lower (field);
     if (f == "added") return { isoTime (t.added) };
     if (f == "modified" || f == "last_modified") return { isoTime (t.modified) };
+    if (f == "play_count" || f == "first_played" || f == "last_played")   // the player's own, whatever a file's tags say (0040)
+    {
+        std::string v;
+        if (tf::TrackFields (t).field (f, v)) return { v };
+        return {};
+    }
     if (f.find ('%') != std::string::npos || f.find ('$') != std::string::npos)
     {
         auto [v, truth] = tf::compiled (field)->evalWithTruth (tf::TrackFields (t));
@@ -264,6 +270,8 @@ std::int64_t msOf (const Track& t, const std::string& field)
     const auto f = lower (field);
     if (f == "added") return t.added;
     if (f == "modified" || f == "last_modified") return t.modified;
+    if (f == "first_played") return t.firstPlayed;
+    if (f == "last_played") return t.lastPlayed;
     return 0;
 }
 

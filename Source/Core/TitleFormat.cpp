@@ -121,6 +121,9 @@ bool TrackFields::field (std::string_view nameView, std::string& out) const
         return t.channels > 0 && give (std::to_string (t.channels) + "ch");
     }
     if (name == "codec") return give (t.codec);
+    if (name == "play_count") return give (std::to_string (t.plays));
+    if (name == "first_played") return give (localTime (t.firstPlayed));
+    if (name == "last_played") return give (localTime (t.lastPlayed));
     if (name == "filesize") return t.fileSize > 0 && give (std::to_string (t.fileSize));
     if (name == "filesize_natural") return t.fileSize > 0 && give (naturalSize (t.fileSize));
     if (name == "path") return give (t.location);

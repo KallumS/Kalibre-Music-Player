@@ -121,6 +121,16 @@ const std::string& Library::defaultSortPattern()
     return p;
 }
 
+void Library::setPlays (const Track& t)
+{
+    const auto it = byLocation.find (t.location);
+    if (it == byLocation.end()) return;
+    auto& mine = all[it->second];
+    mine.plays = t.plays;
+    mine.firstPlayed = t.firstPlayed;
+    mine.lastPlayed = t.lastPlayed;
+}
+
 std::vector<size_t> Library::search (const Query& q, const std::string& defaultSort) const
 {
     std::vector<size_t> out;
@@ -234,7 +244,8 @@ std::vector<std::string> fieldValues (const Track& t, const std::string& field)
     const auto f = lower (field);
     // Fields made from others (album artist falls back to artist, year from the date) through title formatting.
     if (f == "album artist" || f == "year" || f == "artist" || f == "tracknumber" || f == "discnumber" || f == "codec"
-        || f == "directoryname" || f == "samplerate" || f == "bitspersample" || f == "channels")
+        || f == "directoryname" || f == "samplerate" || f == "bitspersample" || f == "channels"
+        || f == "play_count" || f == "first_played" || f == "last_played")
     {
         if (f == "artist" && t.has ("artist")) return t.tags.at ("artist");
         std::string v;

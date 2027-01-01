@@ -36,12 +36,15 @@ file / archive entry ──► Sources::open ──► Decoder (FFmpeg + swresam
   works out which is heard, and its position, from how far the audio thread
   has read (`readFrames`), so "now playing" changes exactly when the sound does.
 - **Seeking and stopping** flush the FIFO: the decoding thread asks, the
-  audio thread empties it at its next block.
+  audio thread empties it at its next block. Until it's done, ask `heardFrames`
+  what's heard, never `readFrames` (0039).
 - **Tokens** name each play of an item, so a playlist edited while it plays
   doesn't confuse what plays next (`Controller::playlistEdited`).
 - **What follows** is said in one place, `Controller::prepareNext`: ask it again
   after changing anything it depends on. The queue (`upNext`) holds each song
-  until it's heard (0035).
+  until it's heard (0035); change it through `queueChanged` (0039).
+- A track taken in is stamped with its plays (`Plays::stamp`), or its count shows
+  0; change `plays` through the controller, which tells the rest (0040).
 
 ## Rules easy to break
 

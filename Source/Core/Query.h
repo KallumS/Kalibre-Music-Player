@@ -10,6 +10,7 @@
         rating GREATER 3                    numbers: GREATER, LESS, EQUAL
         comment MISSING                     no value; PRESENT has one
         added DURING LAST 2 WEEKS           MINUTES, HOURS, DAYS, WEEKS
+        play_count GREATER 5                how often it's been played; last_played, first_played: when (0040)
         NOT genre IS podcast                NOT, AND, OR, ( and )
         %album artist% IS %artist%          a pattern compared with a pattern
         * HAS live                          any field

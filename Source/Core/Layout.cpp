@@ -161,6 +161,55 @@ bool remove (Node& root, const Path& p)
     return true;
 }
 
+std::optional<Path> find (const Node& n, const std::string& panel)
+{
+    if (n.kind == Node::Kind::panel) return n.panel == panel ? std::optional<Path> (Path {}) : std::nullopt;
+    for (size_t k = 0; k < n.kids.size(); ++k)
+        if (auto p = find (n.kids[k], panel)) { p->insert (p->begin(), (int) k); return p; }
+    return std::nullopt;
+}
+
+bool show (Node& root, const std::string& panel, const std::string& beside, double share)
+{
+    if (find (root, panel)) return false;
+    auto p = find (root, beside);
+    if (! p) p = find (root, panels (root).front());
+    // Beside the tabs, not in one of them.
+    while (! p->empty())
+    {
+        const Node* parent = at (root, Path (p->begin(), p->end() - 1));
+        if (parent->kind != Node::Kind::tabs) break;
+        p->pop_back();
+    }
+    if (! split (root, *p, Side::right, panel)) return false;
+    auto added = *find (root, panel);
+    const int k = added.back();
+    added.pop_back();
+    auto& sizes = at (root, added)->sizes;
+    auto& a = sizes[(size_t) k - 1];
+    auto& b = sizes[(size_t) k];
+    if (a > 0 && b > 0) { const double both = a + b; b = both * share; a = both - b; }
+    return true;
+}
+
+bool hide (Node& root, const std::string& panel)
+{
+    const auto p = find (root, panel);
+    if (! p || p->empty()) return false;
+    Node* parent = at (root, Path (p->begin(), p->end() - 1));
+    const auto k = (size_t) p->back();
+    if (parent->isSplit() && k > 0 && k < parent->sizes.size() && parent->sizes[k] > 0 && parent->sizes[k - 1] > 0)
+    {
+        parent->sizes[k - 1] += parent->sizes[k];
+        parent->sizes[k] = 0;
+        parent->kids.erase (parent->kids.begin() + (std::ptrdiff_t) k);
+        parent->sizes.erase (parent->sizes.begin() + (std::ptrdiff_t) k);
+        tidy (root);
+        return true;
+    }
+    return remove (root, *p);
+}
+
 std::vector<std::string> panels (const Node& n)
 {
     if (n.kind == Node::Kind::panel) return { n.panel };

@@ -13,6 +13,8 @@ date AFTER 1969  /  date BEFORE 1980
 rating GREATER 3  /  LESS  /  EQUAL
 comment MISSING  /  comment PRESENT
 added DURING LAST 2 WEEKS             MINUTES, HOURS, DAYS, WEEKS
+play_count GREATER 5                  how often it's been played
+NOT last_played DURING LAST 4 WEEKS   when it last was (or first_played)
 %album artist% IS %artist%            a pattern compared with a pattern
 * HAS live                            any field
 NOT, AND, OR and ( ) combine them:

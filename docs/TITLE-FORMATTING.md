@@ -8,7 +8,7 @@ FIELDS, between % signs:
 %tracknumber% (two digits)  %totaltracks%  %discnumber%  %totaldiscs%
 %length%  %length_seconds%  %bitrate%  %samplerate%  %bitspersample%  %channels%  %codec%
 %filename%  %filename_ext%  %ext%  %directoryname%  %path%  %filesize%  %filesize_natural%  %archive%
-%list_index%  %list_total%
+%list_index%  %list_total%  %play_count%  %first_played%  %last_played%
 Any other tag by its name: %mood%, %label%, %replaygain_track_gain%.
 %artist% falls back to the album artist, composer or performer; %album artist% to the artist; %title% to the file's name.
 A field with no value shows "?".
