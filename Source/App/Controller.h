@@ -19,6 +19,7 @@
 #include "Plays.h"
 #include "Plugins.h"
 #include "ReplayGain.h"
+#include "OutputHold.h"
 #include "Settings.h"
 #include "TagIO.h"
 #include "Updates.h"
@@ -128,6 +129,11 @@ public:
     juce::StringArray soundChanges() const;   // empty: it goes out exactly as it is in the file
     std::function<std::vector<int>()> outputRates;   // the output's; the tests have their own
     std::function<bool (int)> changeOutput;
+    // The output kept to this player while it plays; let go of as it's paused or stopped (0043). On a Mac.
+    void setExclusive (bool);
+    bool exclusive() const { return alone; }
+    bool holdingOutput() const { return holdingIt; }
+    std::function<juce::String (bool)> holdOutput;   // true: takes it ("" or why it can't be); false: lets go. The tests have their own
 
     //==========================================================================
     // Playlists.
@@ -260,6 +266,11 @@ private:
     void lookForAway();
     void tellBrokenPlugins();
 
+    bool alone = false, holdingIt = false, holdFailed = false;   // failed: not tried again until it's next played
+    juce::String holdError;
+    void keepHold();
+    void letGo();
+    OutputHold hold;
     bool matching = false;
     int rateBefore = 0, rateGiven = 0;        // the output's before it was first changed (0: it hasn't been), and as it was last
     std::set<int> refused;                    // it says it has them, but it wouldn't change to them

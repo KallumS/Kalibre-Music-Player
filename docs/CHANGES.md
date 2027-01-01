@@ -5,6 +5,12 @@ it, as for Kalibre: a hot fix the last number (0.3.4), a few major features
 the middle one (0.4.0), an update with five or more major features the first
 (1.0.0).
 
+## 0.10.0 (1 January 2027)
+
+- **On a Mac, the output can be kept to the player** while music plays
+  (Preferences > Playback), so no other program's sound is mixed with it. Off at
+  first; it's let go of when the music's paused or stopped (0043).
+
 ## 0.9.0 (1 January 2027)
 
 - **The output can change to each song's sample rate** (Preferences > Playback),

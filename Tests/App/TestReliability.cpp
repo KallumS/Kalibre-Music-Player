@@ -1198,3 +1198,98 @@ TEST ("playback (0042): a song played the moment it's added shows its tags, and 
     CHECK (ear.until ([&] { return c.player.position() > 2.5; }));
     CHECK (std::abs (ear.l[0] - 0.2f) < 0.002f);
 }
+
+//==============================================================================
+TEST ("exclusive output (0043): the output's taken as music plays, kept from song to song, and let go of when it's paused, stopped or the player's closed")
+{
+    juce::String did;
+    bool refuse = false;
+    {
+        ThePlayer p ("exclusive", 3, 1.0);
+        p.c.outputRates = [] { return std::vector<int> { 44100, 48000 }; };
+        p.c.changeOutput = [&] (int rate) { did << (rate == 44100 ? "r" : "b"); p.c.player.prepareForTest (rate, 512); return true; };
+        p.c.holdOutput = [&] (bool take) { did << (take ? "T" : "L"); return take && refuse ? juce::String ("another program is keeping it to itself") : juce::String(); };
+        p.c.playItem (0, 0);
+        CHECK (p.ear.until ([&] { return p.ear.heard == "A"; }));
+        CHECK_EQ (did, juce::String());                 // off at first
+        p.c.setExclusive (true);
+        // (A system without it never takes it up by itself from the settings; asked outright, it's as here.)
+        CHECK_EQ (did, juce::String ("T"));
+        CHECK (p.c.holdingOutput() && p.c.soundPath().endsWith ("Kept to this player."));
+        CHECK (p.ear.until ([&] { return p.ear.heard == "AB"; }));
+        CHECK_EQ (did, juce::String ("T"));
+        p.c.pause();
+        p.ear.settle();
+        CHECK_EQ (did, juce::String ("TL"));
+        p.c.play();
+        p.ear.settle();
+        CHECK_EQ (did, juce::String ("TLT"));
+        p.c.stop();
+        p.ear.settle();
+        CHECK_EQ (did, juce::String ("TLTL"));
+
+        // One that can't be taken: said, once for each time it's played, and the music's heard.
+        refuse = true;
+        did = {};
+        p.ear.heard.clear();
+        p.c.playItem (0, 1);
+        CHECK (p.ear.toTheEnd());
+        p.ear.settle();
+        CHECK_EQ (p.ear.heard, juce::String ("BC"));
+        CHECK_EQ (did, juce::String ("T"));
+        CHECK (p.c.messageText.contains ("another program is keeping it to itself") && p.c.messageImportant);
+
+        // Closed as it plays: the output's rate is put back while it's still held.
+        refuse = false;
+        auto f = test::write ("reliable/at44.wav", test::fmt ("wav"), 44100, 44100 * 2, [] (int c, int i) { return test::sine (c, i, 44100.0); });
+        p.c.addLocations (0, { at (f) });
+        p.c.setMatchingRates (true);
+        did = {};
+        p.c.playItem (0, 3);
+        CHECK (p.ear.until ([&] { return p.c.player.sampleRate() == 44100 && p.c.player.position() > 0.2; }));
+        CHECK_EQ (did, juce::String ("Tr"));
+    }
+    CHECK_EQ (did, juce::String ("TrbL"));
+}
+
+TEST ("exclusive output (0043): an output that isn't there can't be taken")
+{
+    OutputHold h;
+    CHECK (h.take ("No Such Output").isNotEmpty());
+    CHECK (! h.held());
+}
+
+#if JUCE_MAC
+// Takes this Mac's real output for a moment, in silence: only when it's asked for (KP_TRY_OUTPUT=1).
+TEST ("exclusive output (0043): a real output, taken and let go of, at every rate it has (only when asked for)")
+{
+    if (juce::SystemStats::getEnvironmentVariable ("KP_TRY_OUTPUT", {}).isEmpty()) return;
+    juce::AudioDeviceManager devices;
+    Player player;
+    CHECK_EQ (devices.initialise (0, 2, nullptr, true), juce::String());
+    devices.addAudioCallback (&player);
+    auto setup = devices.getAudioDeviceSetup();
+    const auto was = setup;
+    OutputHold h;
+    const auto start = juce::Time::getMillisecondCounterHiRes();
+    CHECK_EQ (h.take (setup.outputDeviceName), juce::String());
+    CHECK (h.held());
+    std::printf ("%s taken in %.0f ms\n", setup.outputDeviceName.toRawUTF8(), juce::Time::getMillisecondCounterHiRes() - start);
+    for (double rate : devices.getCurrentAudioDevice()->getAvailableSampleRates())
+    {
+        const auto t = juce::Time::getMillisecondCounterHiRes();
+        setup.sampleRate = rate;
+        CHECK_EQ (devices.setAudioDeviceSetup (setup, false), juce::String());
+        CHECK_EQ (devices.getCurrentAudioDevice()->getCurrentSampleRate(), rate);
+        CHECK_EQ (player.sampleRate(), rate);
+        CHECK (h.held());
+        std::printf ("%.0f Hz in %.0f ms, latency %d\n", rate, juce::Time::getMillisecondCounterHiRes() - t, devices.getCurrentAudioDevice()->getOutputLatencyInSamples());
+    }
+    CHECK_EQ (devices.setAudioDeviceSetup (was, false), juce::String());
+    h.release();
+    CHECK (! h.held());
+    CHECK_EQ (devices.getAudioDeviceSetup().outputDeviceName, was.outputDeviceName);
+    CHECK (devices.getCurrentAudioDevice() != nullptr && devices.getCurrentAudioDevice()->isPlaying());
+    devices.removeAudioCallback (&player);
+}
+#endif

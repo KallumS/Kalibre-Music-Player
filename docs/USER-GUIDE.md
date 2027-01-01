@@ -4,7 +4,7 @@
 
 Kalibre Player plays, organises, tags and converts your music, on an Apple
 silicon Mac, Windows or Linux. This guide covers every part of it, as of
-version 0.9.0. Its icon is Kalibre's K on a blue tile, with level bars down
+version 0.10.0. Its icon is Kalibre's K on a blue tile, with level bars down
 its side.
 
 The keys are written as a Mac has them. **On Windows and Linux, Command is
@@ -356,6 +356,14 @@ the volume between a quiet old record and a loud new one.
     0 dB, and turn your computer's own volume all the way up.
   - On Windows, choose **Windows Audio (Exclusive Mode)** as the device type
     first. Otherwise Windows offers only one rate.
+- **The output to itself** (Mac): Preferences > Playback > Keep other programs off
+  the output while music plays. No other sound is then mixed with the music. It's
+  off at first, because you won't hear alerts, calls or videos through that output
+  while music plays. Pause or stop, and they're heard again.
+  - If another program already has the output to itself, the player says so, and
+    the music plays as usual.
+  - On Windows, choose **Windows Audio (Exclusive Mode)** as the device type
+    instead.
 - **Crossfade**: Preferences > Playback > Crossfade, 0 to 12 seconds. At 0,
   tracks follow without a gap.
 - **Plug-ins** (AU on the Mac, VST3 everywhere): Preferences > Plug-ins.
@@ -514,7 +522,7 @@ Linux (Command-,).
 | Tab | What's in it |
 |---|---|
 | Library | The folders the library watches (Add a Folder…, Remove, Rescan), which of them aren't available, and whether choosing in the library fills the Library Selection playlist; and whether plays are counted |
-| Playback | The output device, and whether its rate follows each song's; ReplayGain (which gain, preamps, clipping, measuring tracks without it); crossfade |
+| Playback | The output device, and whether its rate follows each song's, and whether it's kept to the player; ReplayGain (which gain, preamps, clipping, measuring tracks without it); crossfade |
 | Plug-ins | The effect chain, and the plug-ins found (scan here) |
 | Keyboard Shortcuts | Every command's keys |
 | Appearance | The theme in use, with Theme Manager…, the text size, and whether to check for a new version |

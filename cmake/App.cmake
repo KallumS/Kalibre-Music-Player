@@ -81,6 +81,7 @@ add_library(KPApp STATIC
     Source/Engine/Plugins.cpp
     Source/Engine/LibraryScanner.cpp
     Source/Engine/FolderWatcher.cpp
+    Source/Engine/OutputHold.cpp
     Source/Engine/Jobs.cpp
     Source/Engine/CdDrive.cpp
     Source/Engine/CdRom.cpp
